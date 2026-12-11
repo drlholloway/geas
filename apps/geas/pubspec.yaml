@@ -10,15 +10,15 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_local_notifications: ^23.0.3
+  flutter_local_notifications: ^23.0.4
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
   geas_core:
     path: ../../packages/geas_core
-  go_router: ^18.1.3
+  go_router: ^18.2.0
   home_widget: ^0.10.0
   http: ^1.6.0
-  material_ui: ^1.10.0
+  material_ui: ^1.13.0
   package_info_plus: ^10.2.2
   path: ^1.9.1
   path_provider: ^2.1.6

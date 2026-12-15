@@ -24,7 +24,7 @@ permissions:
 # once with `--write-locks` (see android/build.gradle.kts), commit the lock
 # files, and put the new version here and in the other workflow.
 env:
-  FLUTTER_VERSION: '3.47.2'
+  FLUTTER_VERSION: '3.50.3'
 
 jobs:
   version:

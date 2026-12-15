@@ -11,7 +11,7 @@ dependencies:
   args: ^2.7.0
   geas_core:
     path: ../../packages/geas_core
-  http: ^1.6.0
+  http: ^1.7.0
   path: ^1.9.1
   yaml: ^3.1.4
 dev_dependencies:

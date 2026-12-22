@@ -1,13 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geas_core/geas_core.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../state/store.dart';
-import '../tasks/due_label.dart';
-import 'health_screen.dart';
-import 'log_time.dart';
-import 'tracker_screen.dart';
+import 'log_screen.dart';
 
 /// Asks what was eaten and its numbers, then logs it in [tracker]. With
 /// [editing], changes that entry instead.
@@ -17,7 +13,7 @@ Future<void> logFood(
   Tracker tracker, {
   FoodEntry? editing,
 }) async {
-  final saved = await showDialog<({String text, DateTime? at})>(
+  final saved = await showDialog<LoggedText>(
     context: context,
     builder: (context) => _FoodDialog(
       known: knownFoods(tracker),
@@ -25,17 +21,7 @@ Future<void> logFood(
       now: ref.read(clockProvider)(),
     ),
   );
-  if (saved == null) return;
-  final at = saved.at ?? editing?.at ?? ref.read(clockProvider)();
-  ref
-      .read(taskStoreProvider.notifier)
-      .editTracker(
-        tracker.id,
-        (t) => (editing == null ? t : t.withoutEntry(editing.entry)).log(
-          at,
-          note: saved.text,
-        ),
-      );
+  saveLogged(ref, tracker, saved, editing: editing?.entry);
 }
 
 class _FoodDialog extends StatefulWidget {
@@ -85,22 +71,16 @@ class _FoodDialogState extends State<_FoodDialog> {
   }
 
   Future<void> _pickTime() async {
-    final now = widget.now;
-    final from = _at ?? widget.editing?.at.toLocal() ?? now;
-    final at = await pickLogTime(
+    final picked = await pickPastTime(
       context,
-      now: now,
-      from: from,
+      now: widget.now,
+      from: _at ?? widget.editing?.at.toLocal() ?? widget.now,
       helpText: 'When did you eat it?',
     );
-    if (at == null || !mounted) return;
+    if (picked == null || !mounted) return;
     setState(() {
-      if (at.isAfter(now)) {
-        _error = 'That hasn\'t happened yet.';
-      } else {
-        _at = at;
-        _error = null;
-      }
+      _at = picked.at ?? _at;
+      _error = picked.error;
     });
   }
 
@@ -153,89 +133,41 @@ class _FoodDialogState extends State<_FoodDialog> {
   );
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final at = _at ?? widget.editing?.at;
-    return AlertDialog(
-      title: Text(widget.editing == null ? 'Log food' : 'Edit'),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Autocomplete<FoodEntry>(
-                initialValue: TextEditingValue(
-                  text: widget.editing?.what ?? '',
-                ),
-                displayStringForOption: (known) => known.what,
-                optionsBuilder: (value) {
-                  final typed = value.text.trim().toLowerCase();
-                  if (typed.isEmpty) return const [];
-                  return widget.known
-                      .where((k) => k.what.toLowerCase().contains(typed))
-                      .take(6);
-                },
-                onSelected: _fill,
-                fieldViewBuilder: (context, controller, focus, _) {
-                  _what = controller;
-                  return TextField(
-                    controller: controller,
-                    focusNode: focus,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'What',
-                      hintText: 'Oatmeal with berries',
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _numberField(_kcal, 'Calories', 'kcal'),
-                  const SizedBox(width: 12),
-                  _numberField(_carbs, 'Carbs', 'g'),
-                ],
-              ),
-              Row(
-                children: [
-                  _numberField(_protein, 'Protein', 'g'),
-                  const SizedBox(width: 12),
-                  _numberField(_fat, 'Fat', 'g'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              WhenRow(at: at, now: widget.now, onPick: _pickTime),
-              if (_error case final error?)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    error,
-                    style: theme.textTheme.bodySmall!.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => LogDialog(
+    title: 'Log food',
+    editing: widget.editing != null,
+    at: _at ?? widget.editing?.at,
+    now: widget.now,
+    onPickTime: _pickTime,
+    error: _error,
+    onSave: _save,
+    fields: [
+      KnownField<FoodEntry>(
+        label: 'What',
+        hint: 'Oatmeal with berries',
+        initial: widget.editing?.what ?? '',
+        known: widget.known,
+        nameOf: (known) => known.what,
+        onSelected: _fill,
+        onController: (controller) => _what = controller,
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _save,
-          child: Text(widget.editing == null ? 'Log' : 'Save'),
-        ),
-      ],
-    );
-  }
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          _numberField(_kcal, 'Calories', 'kcal'),
+          const SizedBox(width: 12),
+          _numberField(_carbs, 'Carbs', 'g'),
+        ],
+      ),
+      Row(
+        children: [
+          _numberField(_protein, 'Protein', 'g'),
+          const SizedBox(width: 12),
+          _numberField(_fat, 'Fat', 'g'),
+        ],
+      ),
+    ],
+  );
 }
 
 /// A food log: today's totals, the calories of each recent day, and
@@ -247,131 +179,25 @@ class FoodLogScreen extends ConsumerWidget {
   final Tracker tracker;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final now = ref.watch(clockProvider)();
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final muted = theme.textTheme.bodyMedium!.copyWith(
-      color: colors.onSurfaceVariant,
-    );
-    final stats = TrackerStats.of(tracker, now);
-    final days = foodDays(tracker);
-    // A row for each day's heading, then one for each thing eaten that day.
-    final rows = <Object>[
-      for (final day in days) ...[day, ...day.entries.reversed],
-    ];
-
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleSmall!.copyWith(color: colors.primary),
-      ),
-    );
-
-    final summary = [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              [
-                tracker.kind.label,
-                if (stats.count > 0)
-                  '${stats.count} logged since '
-                      '${dayLabel(LocalDate.of(stats.first!.toLocal()), now, short: true)}',
-              ].join('  ·  '),
-              style: muted,
-            ),
-            for (final line in trackerLines(tracker, now))
-              Text(line, style: muted),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => logFood(context, ref, tracker),
-              icon: const Icon(Icons.add),
-              label: const Text('Log food'),
-            ),
+  Widget build(BuildContext context, WidgetRef ref) => LogScreen(
+    tracker: tracker,
+    logLabel: 'Log food',
+    onLog: () => logFood(context, ref, tracker),
+    days: [
+      for (final day in foodDays(tracker))
+        (
+          day: day.day,
+          total: day.total.label,
+          rows: [
+            for (final entry in day.entries.reversed)
+              (
+                entry: entry.entry,
+                title: entry.what.isEmpty ? 'Something' : entry.what,
+                details: [if (!entry.nutrition.isEmpty) entry.nutrition.label],
+                onTap: () => logFood(context, ref, tracker, editing: entry),
+              ),
           ],
         ),
-      ),
-      if (stats.count > 0) ...[
-        heading('Last 30 days'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: DailyBars(tracker: tracker, now: now, days: 30),
-        ),
-      ],
-    ];
-
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go('/health')),
-        title: Text(tracker.name),
-        actions: trackerActions(context, ref, tracker),
-      ),
-      body: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 24),
-            itemCount: summary.length + rows.length,
-            itemBuilder: (context, i) {
-              if (i < summary.length) return summary[i];
-              final row = rows[i - summary.length];
-              if (row is! FoodEntry) {
-                final day = row as FoodDay;
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dayLabel(day.day, now),
-                        style: theme.textTheme.titleSmall!.copyWith(
-                          color: colors.primary,
-                        ),
-                      ),
-                      if (!day.total.isEmpty)
-                        Text(
-                          day.total.label,
-                          style: theme.textTheme.bodySmall!.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              }
-              final name = row.what.isEmpty ? 'Something' : row.what;
-              return ListTile(
-                key: ValueKey('${row.at.toIso8601String()} ${row.entry.line}'),
-                dense: true,
-                title: Text(name),
-                subtitle: Text(
-                  [
-                    clockLabel(row.at),
-                    if (!row.nutrition.isEmpty) row.nutrition.label,
-                  ].join('  ·  '),
-                ),
-                onTap: () => logFood(context, ref, tracker, editing: row),
-                trailing: IconButton(
-                  tooltip: 'Remove $name',
-                  iconSize: 18,
-                  onPressed: () => ref
-                      .read(taskStoreProvider.notifier)
-                      .editTracker(
-                        tracker.id,
-                        (t) => t.withoutEntry(row.entry),
-                      ),
-                  icon: const Icon(Icons.close),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
+    ],
+  );
 }

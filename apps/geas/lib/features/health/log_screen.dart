@@ -20,8 +20,14 @@ typedef LogRow = ({
   VoidCallback onTap,
 });
 
-/// A day of a log: its total in words, and what was logged, latest first.
-typedef LogDay = ({LocalDate day, String total, List<LogRow> rows});
+/// A day of a log: its total in words, anything about it to call out
+/// (`Over on carbs`), and what was logged, latest first.
+typedef LogDay = ({
+  LocalDate day,
+  String total,
+  String? flag,
+  List<LogRow> rows,
+});
 
 /// The screen of a log that's filled in by hand (food, exercise): its
 /// summary, a bar for each recent day, and everything logged a day at a
@@ -141,6 +147,14 @@ class LogScreen extends ConsumerWidget {
                           row.total,
                           style: theme.textTheme.bodySmall!.copyWith(
                             color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      if (row.flag case final flag?)
+                        Text(
+                          flag,
+                          style: theme.textTheme.bodySmall!.copyWith(
+                            color: warningColor(colors),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                     ],

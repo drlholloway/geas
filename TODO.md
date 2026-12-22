@@ -640,8 +640,8 @@ strength exercise with its sets, reps and weight.
       when editing the log or with `geas health target <log> --kcal ...`.
       Today is shown against them, with a bar and what's left for each
       on the log's screen, and so is each earlier day's total. Going
-      over calories, carbs or fat is flagged in the warning color; going
-      over protein isn't
+      over calories, carbs or fat is flagged in the warning color, today
+      and on each earlier day; going over protein isn't
 - [ ] Wiki: food and exercise on the Health page, and screenshots
 
 ## Later

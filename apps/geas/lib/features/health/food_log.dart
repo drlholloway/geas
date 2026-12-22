@@ -195,6 +195,7 @@ class FoodLogScreen extends ConsumerWidget {
           (
             day: day.day,
             total: day.total.against(target),
+            flag: day.total.overLabel(target),
             rows: [
               for (final entry in day.entries.reversed)
                 (

@@ -143,4 +143,63 @@ void main() {
     await run(['health', 'rm', 'met']);
     expect(geas.remote('trackers/metformin.md'), isNull);
   });
+
+  test('a food log: what was eaten, its numbers, and each day\'s total',
+      () async {
+    expect(await run(['health', 'add', 'Food log', '--kind', 'food']),
+        contains('Tracking Food log (food-log). Log what you eat with'));
+    expect(
+        await geas(
+            ['health', 'add', 'Meals', '--kind', 'food', '--every', '4h']),
+        isNot(0));
+
+    await run([
+      'log', 'food', 'log', 'Oatmeal', 'with', 'berries', //
+      '--kcal', '300', '--carbs', '54', '--at', '8am',
+    ]);
+    // As it's written in the file, and found by the start of its name.
+    expect(
+      await run(['log', 'food', '350kcal', '25p', 'Salad']),
+      'Logged Salad in Food log at 2026-11-09 12:00; logged 0 min ago, '
+      'today 650 kcal · 54 g carbs · 25 g protein.\n',
+    );
+    await run(
+        ['log', 'food-log', 'Pizza', '--kcal', '900', '--at', 'yesterday 7pm']);
+
+    final log = remote('food-log');
+    expect(log.kind, TrackerKind.food);
+    expect(foodEntries(log).map((e) => e.what),
+        ['Pizza', 'Oatmeal with berries', 'Salad']);
+    expect(log.body, contains('300kcal 54c Oatmeal with berries\n'));
+
+    expect(
+        await run(['health']),
+        contains('Food log  logged 0 min ago, today 650 kcal · 54 g carbs · '
+            '25 g protein, a day this week 775 kcal · 27 g carbs · '
+            '13 g protein'));
+    final shown = await run(['health', 'show', 'food']);
+    expect(shown, contains('Food log (food-log), food log\n'));
+    expect(shown,
+        contains('  Mon 2026-11-09  650 kcal · 54 g carbs · 25 g protein\n'));
+    expect(shown, contains('    12:00  Salad  350 kcal · 25 g protein\n'));
+    expect(shown,
+        contains('    08:00  Oatmeal with berries  300 kcal · 54 g carbs\n'));
+    expect(shown, contains('  Sun 2026-11-08  900 kcal\n'));
+
+    await run(['log', 'food', '--undo']);
+    expect(foodEntries(remote('food-log')).map((e) => e.what),
+        ['Pizza', 'Oatmeal with berries']);
+  });
+
+  test('a food log needs something to log, and others take no food', () async {
+    await run(['health', 'add', 'Food', '--kind', 'food']);
+    await run(['health', 'add', 'Metformin']);
+    expect(await geas(['log', 'food']), isNot(0));
+    expect('${geas.err}', contains('Say what you ate'));
+    expect(await geas(['log', 'food', 'Tea', '--kcal', 'some']), isNot(0));
+    expect(await geas(['log', 'food', 'Tea', '--amount', '2']), isNot(0));
+    expect(await geas(['log', 'metformin', 'Tea']), isNot(0));
+    expect('${geas.err}', contains('isn\'t a food log'));
+    expect(await geas(['log', 'metformin', '--kcal', '5']), isNot(0));
+  });
 }

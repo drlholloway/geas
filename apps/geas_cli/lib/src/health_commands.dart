@@ -33,6 +33,18 @@ String trackerSummary(Tracker tracker, DateTime now) {
   final since = stats.sinceLast;
   if (since == null) return 'nothing logged';
   final gap = stats.averageGap;
+  if (tracker.kind == TrackerKind.food) {
+    final food = FoodStats.of(tracker, now);
+    return [
+      'logged ${spanLabel(since)} ago',
+      if (!food.today.isEmpty)
+        'today ${food.today.label}'
+      else
+        '${stats.today} today',
+      if (food.weekAverage case final average? when food.weekDays > 1)
+        'a day this week ${average.label}',
+    ].join(', ');
+  }
   return [
     '${tracker.kind.done.toLowerCase()} ${spanLabel(since)} ago',
     if (tracker.kind == TrackerKind.sensor) ...[
@@ -52,8 +64,8 @@ class HealthCommand extends GeasCommand {
   HealthCommand(super.context) {
     argParser
       ..addOption('kind',
-          help: 'For add: med (the default), or sensor for something '
-              'replaced every several days.')
+          help: 'For add: med (the default), sensor for something '
+              'replaced every several days, or food for a food log.')
       ..addOption('every',
           help: 'For add: how often it\'s meant to happen, like 12h or 10d.')
       ..addOption('unit',
@@ -70,14 +82,15 @@ class HealthCommand extends GeasCommand {
   final name = 'health';
 
   @override
-  final description = 'Show what\'s tracked (medications, CGM sensors) and '
+  final description = 'Show what\'s tracked (medications, CGM sensors, '
+      'food) and '
       'how often each is logged, or add, reorder or remove one. Log a time with '
       '`geas log`.';
 
   @override
   String get invocation => 'geas health\n'
       '       geas health show <name> [-n <count>]\n'
-      '       geas health add <name> [--kind med|sensor] [--every <interval>]\n'
+      '       geas health add <name> [--kind med|sensor|food] [--every <interval>]\n'
       '                              [--unit <unit> [--dose <amount>]]\n'
       '       geas health move <name> <position>\n'
       '       geas health rm <name>';
@@ -134,6 +147,7 @@ class HealthCommand extends GeasCommand {
           '`geas log ${tracker.id}`.');
       return 0;
     }
+    if (tracker.kind == TrackerKind.food) return _showFood(tracker, count);
     String rate(int n, double? perDay) => '$n (${oneDecimal(perDay!)} a day)';
     out
       ..writeln('  ${tracker.kind.done} ${_times(stats.count)} since '
@@ -161,13 +175,43 @@ class HealthCommand extends GeasCommand {
     return 0;
   }
 
+  /// A food log: the summary, then the latest [count] entries a day at a
+  /// time, each day with its total.
+  int _showFood(Tracker tracker, int count) {
+    out
+      ..writeln('  ${trackerSummary(tracker, context.clock())}.')
+      ..writeln();
+    var left = count;
+    for (final day in foodDays(tracker)) {
+      if (left <= 0) break;
+      out.writeln('  ${formatDate(day.day)}'
+          '${day.total.isEmpty ? '' : '  ${day.total.label}'}');
+      for (final entry in day.entries.reversed.take(left)) {
+        final t = entry.at.toLocal();
+        out.writeln([
+          '    ${'${t.hour}'.padLeft(2, '0')}:${'${t.minute}'.padLeft(2, '0')}',
+          entry.what.isEmpty ? 'Something' : entry.what,
+          if (!entry.nutrition.isEmpty) entry.nutrition.label,
+        ].join('  '));
+      }
+      left -= day.entries.length;
+    }
+    return 0;
+  }
+
   Future<int> _add(Session session, String name) async {
     final kindText = argResults!['kind'] as String?;
     final everyText = argResults!['every'] as String?;
     final kind = TrackerKind.values
         .where((k) => k.yaml == (kindText ?? 'med').toLowerCase())
         .firstOrNull;
-    if (kind == null) usageException('--kind is med or sensor.');
+    if (kind == null) usageException('--kind is med, sensor or food.');
+    if (kind.structured &&
+        (everyText != null ||
+            argResults!['unit'] != null ||
+            argResults!['dose'] != null)) {
+      usageException('A food log has no --every, --unit or --dose.');
+    }
     final unit = (argResults!['unit'] as String?)?.trim();
     final doseText = argResults!['dose'] as String?;
     final dose = doseText == null ? null : double.tryParse(doseText);
@@ -193,8 +237,9 @@ class HealthCommand extends GeasCommand {
       throw CliException(e.message);
     }
     await session.workspace.saveTracker(tracker);
-    out.writeln('Tracking ${tracker.name} (${tracker.id}). Log a time with '
-        '`geas log ${tracker.id}`.');
+    out.writeln('Tracking ${tracker.name} (${tracker.id}). '
+        '${kind.structured ? 'Log what you eat with `geas log ${tracker.id} '
+            '<what> --kcal <n>`.' : 'Log a time with `geas log ${tracker.id}`.'}');
     await session.push();
     return 0;
   }
@@ -242,6 +287,10 @@ class LogCommand extends GeasCommand {
           help: 'How much, instead of the usual dose, for something '
               'tracked with a unit.')
       ..addOption('note', help: 'A note to keep with this time.')
+      ..addOption('kcal', help: 'For a food log: the calories.')
+      ..addOption('carbs', help: 'For a food log: grams of carbohydrate.')
+      ..addOption('protein', help: 'For a food log: grams of protein.')
+      ..addOption('fat', help: 'For a food log: grams of fat.')
       ..addFlag('undo',
           negatable: false, help: 'Remove the latest time logged instead.');
   }
@@ -254,12 +303,14 @@ class LogCommand extends GeasCommand {
 
   @override
   final description = 'Log that you took a medication or replaced a sensor, '
-      'now or at another time.';
+      'or what you ate, now or at another time.';
 
   @override
   String get invocation =>
       'geas log <name> [--at <when>] [--amount <n>] [--note <text>] '
-      '[--undo]';
+      '[--undo]\n'
+      '       geas log <food log> <what you ate> [--kcal <n>] [--carbs <g>]\n'
+      '                           [--protein <g>] [--fat <g>] [--at <when>]';
 
   @override
   Future<int> run() async {
@@ -267,8 +318,14 @@ class LogCommand extends GeasCommand {
     final args = argResults!;
     final session = await openSession();
     await session.pull();
-    final tracker = resolveTracker(session, rest.join(' '));
+    final (tracker, words) = _named(session);
     final now = context.clock();
+    const measures = ['kcal', 'carbs', 'protein', 'fat'];
+    if (!tracker.kind.structured &&
+        (words.isNotEmpty || measures.any((m) => args[m] != null))) {
+      throw CliException('${tracker.name} isn\'t a food log, so it takes no '
+          'text or nutrition. Use --note for a note.');
+    }
 
     if (args['undo'] as bool) {
       final latest = tracker.entries.lastOrNull;
@@ -288,6 +345,9 @@ class LogCommand extends GeasCommand {
     } on FormatException catch (e) {
       throw CliException('--at: ${e.message}');
     }
+    if (tracker.kind == TrackerKind.food) {
+      return _logFood(session, tracker, words, at);
+    }
     final amountText = args['amount'] as String?;
     final amount = amountText == null ? null : double.tryParse(amountText);
     if (amountText != null && (amount == null || amount <= 0)) {
@@ -302,6 +362,67 @@ class LogCommand extends GeasCommand {
         tracker.log(at, amount: amount, note: args['note'] as String?));
     out.writeln('${tracker.kind.done} ${tracker.name} at ${formatTime(at)}; '
         '${trackerSummary(saved, now)}.');
+    await session.push();
+    return 0;
+  }
+}
+
+extension on LogCommand {
+  /// The tracker the first words name, and the words after it: for a food
+  /// log, what was eaten. The longest run of words that names a tracker
+  /// wins, so a tracker with spaces in its name still works.
+  (Tracker, List<String>) _named(Session session) {
+    for (var n = rest.length; n > 1; n--) {
+      try {
+        final tracker = resolveTracker(session, rest.take(n).join(' '));
+        return (tracker, rest.skip(n).toList());
+      } on CliException {
+        // Fewer words, then.
+      }
+    }
+    return (resolveTracker(session, rest.first), rest.skip(1).toList());
+  }
+
+  Future<int> _logFood(
+    Session session,
+    Tracker tracker,
+    List<String> words,
+    DateTime at,
+  ) async {
+    final args = argResults!;
+    if (args['amount'] != null) {
+      throw const CliException(
+          'A food log takes --kcal, --carbs, --protein and --fat, not '
+          '--amount.');
+    }
+    // Numbers can be typed as in the file (`300kcal 54c Oatmeal`) or given
+    // as options, which win.
+    final (typed, what) = parseFood(
+        [...words, if (args['note'] case final String note) note].join(' '));
+    double? number(String name, double? otherwise) {
+      final text = args[name] as String?;
+      if (text == null) return otherwise;
+      final value = double.tryParse(text);
+      if (value == null || value < 0) {
+        throw CliException('--$name is a number, like 250.');
+      }
+      return value;
+    }
+
+    final nutrition = Nutrition(
+      kcal: number('kcal', typed.kcal),
+      carbs: number('carbs', typed.carbs),
+      protein: number('protein', typed.protein),
+      fat: number('fat', typed.fat),
+    );
+    if (what.isEmpty && nutrition.isEmpty) {
+      throw CliException('Say what you ate: `geas log ${tracker.id} oatmeal '
+          '--kcal 300`.');
+    }
+    final saved = await session.workspace
+        .saveTracker(tracker.log(at, note: foodText(what, nutrition)));
+    out.writeln('Logged ${what.isEmpty ? 'it' : what} in ${tracker.name} at '
+        '${formatTime(at)}; ${trackerSummary(saved, context.clock())}.');
     await session.push();
     return 0;
   }

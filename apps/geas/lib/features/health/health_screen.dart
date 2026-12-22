@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../state/store.dart';
 import '../shell/sidebar.dart';
 import '../tasks/due_label.dart';
+import 'food_log.dart';
 import 'tracker_dialog.dart';
 
 /// The day and time of [at] here: "Today 08:02", "Nov 12 20:15".
@@ -23,6 +24,20 @@ List<String> trackerLines(Tracker tracker, DateTime now) {
   final stats = TrackerStats.of(tracker, now);
   final last = stats.last;
   if (last == null) return const ['Nothing logged yet'];
+  if (tracker.kind == TrackerKind.food) {
+    final food = FoodStats.of(tracker, now);
+    return [
+      'Logged ${spanLabel(stats.sinceLast!)} ago  ·  ${whenLabel(last, now)}',
+      if (!food.today.isEmpty)
+        'Today: ${food.today.label}'
+      else
+        stats.today == 0
+            ? 'Nothing logged today'
+            : '${stats.today} logged today',
+      if (food.weekAverage case final average? when food.weekDays > 1)
+        'A day this week: ${average.label}',
+    ];
+  }
   final gap = stats.averageGap;
   final often = tracker.kind == TrackerKind.sensor
       ? [
@@ -60,6 +75,21 @@ List<String> trackerLines(Tracker tracker, DateTime now) {
     overdue: overdue,
   );
 }
+
+/// The icon for a kind of tracker.
+IconData kindIcon(TrackerKind kind) => switch (kind) {
+  TrackerKind.med => Icons.medication_outlined,
+  TrackerKind.sensor => Icons.sensors,
+  TrackerKind.food => Icons.restaurant_outlined,
+};
+
+/// Logs [tracker]: now, with an undo, or for a food log by asking what
+/// was eaten.
+void logTracker(BuildContext context, WidgetRef ref, Tracker tracker) =>
+    switch (tracker.kind) {
+      TrackerKind.food => logFood(context, ref, tracker),
+      _ => logNow(context, ref, tracker),
+    };
 
 /// Logs [tracker] now and offers to undo it.
 void logNow(BuildContext context, WidgetRef ref, Tracker tracker) {
@@ -122,7 +152,8 @@ class HealthScreen extends ConsumerWidget {
                   children: [
                     Text(
                       'Nothing tracked yet.\nAdd a medication or a sensor to '
-                      'log each time you take or replace it.',
+                      'log each time you take or replace it, or a food log '
+                      'for what you eat.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge!.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -260,10 +291,7 @@ class _TrackerCard extends ConsumerWidget {
                     ),
                   Padding(
                     padding: const EdgeInsets.only(top: 2, right: 12),
-                    child: Icon(
-                      sensor ? Icons.sensors : Icons.medication_outlined,
-                      color: colors.primary,
-                    ),
+                    child: Icon(kindIcon(tracker.kind), color: colors.primary),
                   ),
                   Expanded(
                     child: Column(
@@ -288,7 +316,7 @@ class _TrackerCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 8),
                   FilledButton.tonal(
-                    onPressed: () => logNow(context, ref, tracker),
+                    onPressed: () => logTracker(context, ref, tracker),
                     child: Text(tracker.kind.action),
                   ),
                 ],
@@ -314,7 +342,7 @@ class _TrackerCard extends ConsumerWidget {
 }
 
 /// How many times [tracker] was logged on each of the last [days] days, or
-/// how much if it has a unit: one
+/// how much if it has a unit, or the calories for a food log: one
 /// thin bar a day, today on the right. Hover or long-press a bar for its
 /// day and count.
 class DailyBars extends StatelessWidget {
@@ -335,9 +363,16 @@ class DailyBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    // How much each day for a tracker with a unit, else how many times.
-    final unit = tracker.unit;
-    final counts = unit == null
+    // Calories each day for a food log, how much for a tracker with a unit,
+    // else how many times.
+    final food = tracker.kind == TrackerKind.food;
+    final unit = food ? 'kcal' : tracker.unit;
+    final counts = food
+        ? [
+            for (final n in dailyNutrition(tracker, now, days: days))
+              n.kcal ?? 0.0,
+          ]
+        : unit == null
         ? [for (final c in dailyCounts(tracker, now, days: days)) c.toDouble()]
         : dailyAmounts(tracker, now, days: days);
     final top = counts.fold(0.0, (m, c) => c > m ? c : m);

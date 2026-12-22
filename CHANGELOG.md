@@ -5,6 +5,19 @@ GitHub Release notes.
 
 ## Unreleased
 
+Update every device before starting a food log: 0.6.0 shows one as a
+medication, and its Take button adds an empty entry.
+
+### Added
+- **Food log:** a new kind of thing to track in Health. Log what you ate
+  with its calories, carbs, protein and fat, any of which can be left
+  out. Typing something you've logged before offers it with the numbers
+  it had. The card shows today's totals, the average day this week and a
+  bar of calories for each day; the log's own screen lists every day with
+  its total, and tapping an entry changes it. In the CLI,
+  `geas health add Food --kind food`, then
+  `geas log food Oatmeal --kcal 300 --carbs 54`.
+
 ### Changed
 - **YunExpress tracking:** `YT…` numbers now open on YunExpress's own
   tracking site, yuntrack.com, in place of GOFO's. Packages already saved

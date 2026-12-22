@@ -146,6 +146,27 @@ the entry's amount. Seconds
 and the offset may be left out when writing one by hand. Lines that aren't
 entries are kept as notes.
 
+A food log is a tracker with `kind: food` (2026-12-22). Each entry is
+something eaten: its numbers as the first words, then what it was.
+
+```markdown
+---
+id: food
+name: Food
+kind: food
+order: 3
+---
+- 2026-12-22T08:02:11-06:00 300kcal 54c 10p 5f Oatmeal with berries
+- 2026-12-22T12:30:00-06:00 350kcal 25p Salad
+- 2026-12-22T15:00:00-06:00 Coffee
+```
+
+`kcal` (or `cal`) is calories, and `c`, `p` and `f` are grams of carbs,
+protein and fat. Each is optional, they come in any order, and only the
+words before the name count. A food log has no `every`, `unit` or `dose`.
+Builds from before 0.7.0 read an unknown kind as a medication and keep the
+file as it is.
+
 ## Merge and sync
 
 Each device keeps `base/` (the data as of the last successful sync, plus that
@@ -557,7 +578,32 @@ how often.
       `geas-reminder` timer), and each start shows what came due since the
       last; not yet tried on a real Linux desktop
 
+## Phase 10: Food and exercise logs (2026-12-22)
+
+Decided 2026-12-22: both are kinds of Health tracker, so they sync, merge
+and file into folders like the others. A food entry carries calories,
+carbs, protein and fat; an exercise entry an activity and minutes, or a
+strength exercise with its sets, reps and weight.
+
+- [x] Core: `TrackerKind.food`, and `food.dart`: `Nutrition`, `FoodEntry`
+      read from and written to an entry's text, `foodDays` with each
+      day's total, `dailyNutrition`, `FoodStats` (today, and the average
+      over the days logged this week) and `knownFoods`
+- [x] App: a food log's card shows today's totals and a bar of calories
+      per day; Log asks what was eaten and its numbers, offering what's
+      been logged before with the numbers it had. Its screen lists each
+      day with its total; tap an entry to change it. Food logs stay off
+      the Android Health widget, which can only tap
+- [x] CLI: `geas health add <name> --kind food`, `geas log <log> <what>
+      [--kcal] [--carbs] [--protein] [--fat]` (or the numbers as written
+      in the file), and `geas health show` a day at a time
+- [ ] Exercise log
+- [ ] Wiki: food and exercise on the Health page, and screenshots
+
 ## Later
+
+- Food log: daily targets for calories and each macro, shown against the
+  day's total; looking foods up in a nutrition database or by barcode
 
 - GitLab, and self-hosted servers for both (asked for 2026-11-23). The
   data repo can live on any of four: github.com, a GitHub Enterprise

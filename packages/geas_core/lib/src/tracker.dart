@@ -18,7 +18,11 @@ enum TrackerKind {
 
   /// Something replaced every several days, such as a CGM sensor: how long
   /// each one lasted matters.
-  sensor('sensor', 'Sensor', 'Replace', 'Replaced');
+  sensor('sensor', 'Sensor', 'Replace', 'Replaced'),
+
+  /// A food log: each entry is something eaten, with its calories, carbs,
+  /// protein and fat. See `food.dart`.
+  food('food', 'Food log', 'Log', 'Logged');
 
   const TrackerKind(this.yaml, this.label, this.action, this.done);
 
@@ -28,6 +32,11 @@ enum TrackerKind {
 
   /// The verb on the button that logs it, and its past tense.
   final String action, done;
+
+  /// Whether each entry is filled in by hand (what was eaten) instead of
+  /// being logged with one tap. Such a tracker has no unit or usual dose;
+  /// the text of each entry carries its own numbers.
+  bool get structured => this == food;
 
   /// Reads the file form. A kind this build doesn't know reads as [med];
   /// the file keeps what it says.
@@ -169,7 +178,8 @@ class Tracker {
   final String? frontmatter;
 
   /// Every logged time, oldest first.
-  late final List<TrackerEntry> entries = _parseEntries(body, unit);
+  late final List<TrackerEntry> entries =
+      _parseEntries(body, kind.structured ? null : unit);
 
   /// With [at] logged, to the second, in its place among the others. With
   /// a [unit], the entry carries [amount], or the usual [dose].
@@ -177,7 +187,7 @@ class Tracker {
     final lines = _lines(body)
       ..add(entryLine(
         at,
-        amount: unit == null ? null : amount ?? dose,
+        amount: unit == null || kind.structured ? null : amount ?? dose,
         unit: unit,
         note: note,
       ));

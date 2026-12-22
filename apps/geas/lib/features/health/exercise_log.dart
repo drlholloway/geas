@@ -281,6 +281,7 @@ class ExerciseLogScreen extends ConsumerWidget {
           (
             day: day.day,
             total: exerciseLabel(day.total, unit),
+            flag: null,
             rows: [
               for (final entry in day.entries.reversed)
                 (

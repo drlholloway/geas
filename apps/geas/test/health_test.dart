@@ -467,7 +467,11 @@ void main() {
       expect(find.text('Over on carbs today'), findsOneWidget);
       await tester.tap(find.text('Food'));
       await tester.pumpAndSettle();
-      // The day's heading reads against them too.
+      // The day's heading reads against them too, and is flagged.
+      expect(
+        tester.widget<Text>(find.text('Over on carbs')).style!.fontWeight,
+        FontWeight.w600,
+      );
       expect(
         find.text('300 of 2000 kcal · 54 of 40 g carbs · 0 of 120 g protein'),
         findsOneWidget,

@@ -57,6 +57,8 @@ enum PackageStatus {
       );
 }
 
+final _yunExpress = RegExp(r'^YT\d{16}$', caseSensitive: false);
+
 enum Carrier {
   usps('USPS'),
   ups('UPS'),
@@ -64,6 +66,7 @@ enum Carrier {
   dhl('DHL'),
 
   /// GOFO Express, which delivers YunExpress (`YT…`) parcels in the US.
+  /// `YT…` numbers track on YunExpress's own site, yuntrack.com.
   gofo('GOFO'),
 
   /// Amazon's own delivery service, whose numbers start `TBA`.
@@ -96,7 +99,7 @@ enum Carrier {
     // Amazon Logistics: TBA in the US, TBC in Canada, TBM in Mexico.
     if (RegExp(r'^TB[ACM]\d{12}$').hasMatch(t)) return amazon;
     // YunExpress numbers and GOFO's own waybills.
-    if (RegExp(r'^YT\d{16}$').hasMatch(t) ||
+    if (_yunExpress.hasMatch(t) ||
         RegExp(r'^(GFUS|CIUS)\d{11,15}$').hasMatch(t)) {
       return gofo;
     }
@@ -112,6 +115,8 @@ enum Carrier {
   Uri? trackingUrl(String tracking) {
     final t = tracking.replaceAll(RegExp(r'\s'), '');
     return switch (this) {
+      gofo when _yunExpress.hasMatch(t) =>
+        Uri.https('www.yuntrack.com', '/parcelTracking', {'id': t}),
       usps => Uri.https('tools.usps.com', '/go/TrackConfirmAction', {
           'tLabels': t,
         }),

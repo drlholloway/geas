@@ -363,6 +363,8 @@ Orders and packages:
       `1Z…`, FedEx, DHL) and a tracking-page URL for each carrier.
       International postal numbers such as `LA…CN` go to USPS, and
       YunExpress `YT…` numbers to GOFO, which delivers them (2026-11-17).
+      `YT…` numbers link to yuntrack.com; the carrier stays `gofo` so
+      older versions can still read the files (2026-12-22).
       Amazon's `TBA…` numbers open on track.amazon.com (2026-11-20)
 - [x] Core: queries for open orders grouped by status, and arriving today
       or this week by `eta`

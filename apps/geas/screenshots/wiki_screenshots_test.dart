@@ -404,6 +404,7 @@ void pushOrders(TestApp app) {
     id: 'food',
     name: 'Food',
     kind: TrackerKind.food,
+    target: '2000kcal 250c 120p 70f',
     order: 3,
   );
   var gym = Tracker(

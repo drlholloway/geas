@@ -113,4 +113,38 @@ void main() {
       expect(known[2].nutrition.kcal, 300);
     });
   });
+
+  group('daily targets', () {
+    test('are written like an entry\'s numbers, and round-trip', () {
+      const target = Nutrition(kcal: 2000, carbs: 250, protein: 120);
+      final log = food.copyWith(target: targetText(target));
+      expect(log.encode(), contains('\ntarget: 2000kcal 250c 120p\n'));
+      final read = Tracker.parse(log.encode());
+      expect(read, log);
+      expect(foodTarget(read), target);
+      final cleared = Tracker.parse(read.copyWith(target: null).encode());
+      expect(cleared.target, isNull);
+      expect(foodTarget(cleared).isEmpty, isTrue);
+      expect(targetText(Nutrition.none), isNull);
+      expect(foodTarget(food).isEmpty, isTrue);
+    });
+
+    test('a bare number is calories, and zero or junk is no target', () {
+      Nutrition of(String yaml) => foodTarget(Tracker.parse(
+          '---\nid: food\nname: Food\nkind: food\ntarget: $yaml\n---\n'));
+      expect(of('1800'), const Nutrition(kcal: 1800));
+      expect(of('1800cal 0c 60f'), const Nutrition(kcal: 1800, fat: 60));
+      expect(of('plenty').isEmpty, isTrue);
+    });
+
+    test('a day reads against them', () {
+      const target = Nutrition(kcal: 2000, protein: 120);
+      expect(
+        const Nutrition(kcal: 770.4, carbs: 72).against(target),
+        '770 of 2000 kcal · 72 g carbs · 0 of 120 g protein',
+      );
+      expect(const Nutrition(kcal: 5).against(Nutrition.none), '5 kcal');
+      expect(Nutrition.none.against(Nutrition.none), '');
+    });
+  });
 }

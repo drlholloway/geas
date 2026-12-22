@@ -33,9 +33,13 @@ class LogScreen extends ConsumerWidget {
     required this.logLabel,
     required this.onLog,
     required this.days,
+    this.progress,
   });
 
   final Tracker tracker;
+
+  /// Shown under the summary, such as today against a food log's targets.
+  final Widget? progress;
 
   /// The button that logs something new, and what it does.
   final String logLabel;
@@ -87,6 +91,7 @@ class LogScreen extends ConsumerWidget {
                       )
                     : muted,
               ),
+            if (progress != null) ...[const SizedBox(height: 12), progress!],
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: onLog,

@@ -35,9 +35,12 @@ String trackerSummary(Tracker tracker, DateTime now) {
   final gap = stats.averageGap;
   if (tracker.kind == TrackerKind.food) {
     final food = FoodStats.of(tracker, now);
+    final target = foodTarget(tracker);
     return [
       'logged ${spanLabel(since)} ago',
-      if (!food.today.isEmpty)
+      if (!target.isEmpty)
+        'today ${food.today.against(target)}'
+      else if (!food.today.isEmpty)
         'today ${food.today.label}'
       else
         '${stats.today} today',
@@ -91,6 +94,10 @@ class HealthCommand extends GeasCommand {
               'or kg.')
       ..addOption('dose',
           help: 'For add: the usual amount, in that unit, like 500.')
+      ..addOption('kcal', help: 'For target: calories a day; 0 for none.')
+      ..addOption('carbs', help: 'For target: grams of carbs a day.')
+      ..addOption('protein', help: 'For target: grams of protein a day.')
+      ..addOption('fat', help: 'For target: grams of fat a day.')
       ..addOption('number',
           abbr: 'n',
           help: 'For show: how many times to list.',
@@ -112,6 +119,8 @@ class HealthCommand extends GeasCommand {
       '       geas health add <name> [--kind med|sensor|food|exercise]\n'
       '                              [--every <interval>]\n'
       '                              [--unit <unit> [--dose <amount>]]\n'
+      '       geas health target <food log> [--kcal <n>] [--carbs <g>]\n'
+      '                              [--protein <g>] [--fat <g>]\n'
       '       geas health move <name> <position>\n'
       '       geas health rm <name>';
 
@@ -124,6 +133,8 @@ class HealthCommand extends GeasCommand {
         _show(session, words.join(' ')),
       ['add', ...final words] when words.isNotEmpty =>
         _add(session, words.join(' ')),
+      ['target', ...final words] when words.isNotEmpty =>
+        _target(session, words.join(' ')),
       ['move', ...final words, final position] when words.isNotEmpty =>
         _move(session, words.join(' '), position),
       ['rm', ...final words] when words.isNotEmpty =>
@@ -201,14 +212,15 @@ class HealthCommand extends GeasCommand {
   /// A food log: the summary, then the latest [count] entries a day at a
   /// time, each day with its total.
   int _showFood(Tracker tracker, int count) {
-    out
-      ..writeln('  ${trackerSummary(tracker, context.clock())}.')
-      ..writeln();
+    final target = foodTarget(tracker);
+    out.writeln('  ${trackerSummary(tracker, context.clock())}.');
+    if (!target.isEmpty) out.writeln('  Daily targets: ${target.label}.');
+    out.writeln();
     var left = count;
     for (final day in foodDays(tracker)) {
       if (left <= 0) break;
       out.writeln('  ${formatDate(day.day)}'
-          '${day.total.isEmpty ? '' : '  ${day.total.label}'}');
+          '${day.total.isEmpty ? '' : '  ${day.total.against(target)}'}');
       for (final entry in day.entries.reversed.take(left)) {
         final t = entry.at.toLocal();
         out.writeln([
@@ -251,6 +263,46 @@ class HealthCommand extends GeasCommand {
       }
       left -= day.entries.length;
     }
+    return 0;
+  }
+
+  /// Shows a food log's daily targets, or sets the ones given; 0 takes one
+  /// away.
+  Future<int> _target(Session session, String input) async {
+    final args = argResults!;
+    await session.pull();
+    final tracker = resolveTracker(session, input);
+    if (tracker.kind != TrackerKind.food) {
+      throw CliException('${tracker.name} isn\'t a food log, so it has no '
+          'daily targets.');
+    }
+    final now = foodTarget(tracker);
+    double? number(String name, double? otherwise) {
+      final text = args[name] as String?;
+      if (text == null) return otherwise;
+      final value = double.tryParse(text);
+      if (value == null || value < 0) {
+        throw CliException('--$name is a number, like 250; 0 for none.');
+      }
+      return value == 0 ? null : value;
+    }
+
+    final target = Nutrition(
+      kcal: number('kcal', now.kcal),
+      carbs: number('carbs', now.carbs),
+      protein: number('protein', now.protein),
+      fat: number('fat', now.fat),
+    );
+    final changed = target != now;
+    if (changed) {
+      await session.workspace
+          .saveTracker(tracker.copyWith(target: targetText(target)));
+    }
+    out.writeln(target.isEmpty
+        ? '${tracker.name} has no daily targets. Set them with `geas health '
+            'target ${tracker.id} --kcal 2000`.'
+        : '${tracker.name} daily targets: ${target.label}.');
+    if (changed) await session.push();
     return 0;
   }
 

@@ -27,9 +27,12 @@ List<String> trackerLines(Tracker tracker, DateTime now) {
   if (last == null) return const ['Nothing logged yet'];
   if (tracker.kind == TrackerKind.food) {
     final food = FoodStats.of(tracker, now);
+    final target = foodTarget(tracker);
     return [
       'Logged ${spanLabel(stats.sinceLast!)} ago  ·  ${whenLabel(last, now)}',
-      if (!food.today.isEmpty)
+      if (!target.isEmpty)
+        'Today: ${food.today.against(target)}'
+      else if (!food.today.isEmpty)
         'Today: ${food.today.label}'
       else
         stats.today == 0

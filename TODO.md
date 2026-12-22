@@ -154,6 +154,7 @@ something eaten: its numbers as the first words, then what it was.
 id: food
 name: Food
 kind: food
+target: 2000kcal 250c 120p 70f # optional: daily targets
 order: 3
 ---
 - 2026-12-22T08:02:11-06:00 300kcal 54c 10p 5f Oatmeal with berries
@@ -164,6 +165,8 @@ order: 3
 `kcal` (or `cal`) is calories, and `c`, `p` and `f` are grams of carbs,
 protein and fat. Each is optional, they come in any order, and only the
 words before the name count. A food log has no `every`, `unit` or `dose`.
+`target` holds daily targets, written the same way; each is optional, and
+a bare number is calories.
 Builds from before 0.7.0 read an unknown kind as a medication and keep the
 file as it is.
 
@@ -633,14 +636,17 @@ strength exercise with its sets, reps and weight.
 - [x] CLI: `geas health add <name> --kind exercise [--unit kg]`,
       `geas log <log> 30min Walk`, `geas log <log> Squat 3x5@225`, and
       `geas health show` a day at a time
+- [x] Food log daily targets (2026-12-22): an optional `target` key, set
+      when editing the log or with `geas health target <log> --kcal ...`.
+      Today is shown against them, with a bar and what's left for each
+      on the log's screen, and so is each earlier day's total
 - [ ] Wiki: food and exercise on the Health page, and screenshots
 
 ## Later
 
 - Exercise log: distance for runs and rides, a chart of one exercise's
   weight over time, and saved routines to start a workout from
-- Food log: daily targets for calories and each macro, shown against the
-  day's total; looking foods up in a nutrition database or by barcode
+- Food log: looking foods up in a nutrition database or by barcode
 
 - GitLab, and self-hosted servers for both (asked for 2026-11-23). The
   data repo can live on any of four: github.com, a GitHub Enterprise

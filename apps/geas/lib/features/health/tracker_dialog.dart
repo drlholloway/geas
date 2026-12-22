@@ -10,14 +10,14 @@ Future<void> addTracker(BuildContext context, WidgetRef ref) async {
   final created = await showDialog<Tracker>(
     context: context,
     builder: (context) => _TrackerDialog(
-      onSave: (name, kind, every, unit, dose) => newTracker(
+      onSave: (name, kind, every, unit, dose, target) => newTracker(
         name,
         ref.read(taskStoreProvider).trackers,
         kind: kind,
         every: every,
         unit: unit,
         dose: dose,
-      ),
+      ).copyWith(target: target),
     ),
   );
   if (created != null) {
@@ -35,7 +35,7 @@ Future<void> editTracker(
     context: context,
     builder: (context) => _TrackerDialog(
       tracker: tracker,
-      onSave: (name, kind, every, unit, dose) {
+      onSave: (name, kind, every, unit, dose, target) {
         final others = ref
             .read(taskStoreProvider)
             .trackers
@@ -49,6 +49,7 @@ Future<void> editTracker(
           every: every,
           unit: unit,
           dose: dose,
+          target: target,
         );
       },
     ),
@@ -64,6 +65,7 @@ Future<void> editTracker(
           every: edited.every,
           unit: edited.unit,
           dose: edited.dose,
+          target: edited.target,
         ),
       );
 }
@@ -81,6 +83,7 @@ class _TrackerDialog extends StatefulWidget {
     Duration? every,
     String? unit,
     double? dose,
+    String? target,
   )
   onSave;
 
@@ -104,7 +107,25 @@ class _TrackerDialogState extends State<_TrackerDialog> {
     },
   );
   late var _kind = widget.tracker?.kind ?? TrackerKind.med;
-  String? _nameError, _everyError, _doseError;
+  String? _nameError, _everyError, _doseError, _targetError;
+
+  /// A food log's daily targets: calories, then grams of carbs, protein
+  /// and fat.
+  late final List<TextEditingController> _targets = () {
+    final target = switch (widget.tracker) {
+      final tracker? => foodTarget(tracker),
+      null => Nutrition.none,
+    };
+    return [
+      for (final value in [
+        target.kcal,
+        target.carbs,
+        target.protein,
+        target.fat,
+      ])
+        TextEditingController(text: value == null ? '' : formatAmount(value)),
+    ];
+  }();
 
   /// What an exercise log's weights are in.
   late var _weightUnit = switch (widget.tracker) {
@@ -127,6 +148,9 @@ class _TrackerDialogState extends State<_TrackerDialog> {
     _every.dispose();
     _unit.dispose();
     _dose.dispose();
+    for (final field in _targets) {
+      field.dispose();
+    }
     super.dispose();
   }
 
@@ -134,8 +158,29 @@ class _TrackerDialogState extends State<_TrackerDialog> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     if (_kind == TrackerKind.food) {
+      final targets = <double?>[];
+      for (final field in _targets) {
+        final text = field.text.trim();
+        final value = text.isEmpty ? null : double.tryParse(text);
+        if (text.isNotEmpty && (value == null || value <= 0)) {
+          setState(() => _targetError = 'Targets are numbers, like 2000.');
+          return;
+        }
+        targets.add(value);
+      }
+      final target = targetText(
+        Nutrition(
+          kcal: targets[0],
+          carbs: targets[1],
+          protein: targets[2],
+          fat: targets[3],
+        ),
+      );
       try {
-        Navigator.pop(context, widget.onSave(name, _kind, null, null, null));
+        Navigator.pop(
+          context,
+          widget.onSave(name, _kind, null, null, null, target),
+        );
       } on FormatException catch (e) {
         setState(() => _nameError = e.message);
       }
@@ -154,7 +199,7 @@ class _TrackerDialogState extends State<_TrackerDialog> {
       try {
         Navigator.pop(
           context,
-          widget.onSave(name, _kind, every, _weightUnit, null),
+          widget.onSave(name, _kind, every, _weightUnit, null, null),
         );
       } on FormatException catch (e) {
         setState(() => _nameError = e.message);
@@ -179,7 +224,14 @@ class _TrackerDialogState extends State<_TrackerDialog> {
     try {
       Navigator.pop(
         context,
-        widget.onSave(name, _kind, every, unit.isEmpty ? null : unit, dose),
+        widget.onSave(
+          name,
+          _kind,
+          every,
+          unit.isEmpty ? null : unit,
+          dose,
+          null,
+        ),
       );
     } on FormatException catch (e) {
       setState(() => _nameError = e.message);
@@ -204,126 +256,173 @@ class _TrackerDialogState extends State<_TrackerDialog> {
       title: Text(widget.tracker == null ? 'Track something' : 'Edit'),
       content: SizedBox(
         width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _name,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
-                labelText: 'Name',
-                hintText: sensor
-                    ? 'CGM sensor'
-                    : food
-                    ? 'Food'
-                    : exercise
-                    ? 'Exercise'
-                    : 'Metformin',
-                errorText: _nameError,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: _name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                decoration: InputDecoration(
+                  labelText: 'Name',
+                  hintText: sensor
+                      ? 'CGM sensor'
+                      : food
+                      ? 'Food'
+                      : exercise
+                      ? 'Exercise'
+                      : 'Metformin',
+                  errorText: _nameError,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (final kind in kinds)
-                  ChoiceChip(
-                    avatar: Icon(kindIcon(kind), size: 18),
-                    showCheckmark: false,
-                    label: Text(kind.label),
-                    selected: kind == _kind,
-                    onSelected: (_) => setState(() => _kind = kind),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final kind in kinds)
+                    ChoiceChip(
+                      avatar: Icon(kindIcon(kind), size: 18),
+                      showCheckmark: false,
+                      label: Text(kind.label),
+                      selected: kind == _kind,
+                      onSelected: (_) => setState(() => _kind = kind),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                sensor
+                    ? 'Replaced every several days. Shows how long each lasted.'
+                    : food
+                    ? 'What you eat, with its calories, carbs, protein and '
+                          'fat. Shows each day\'s totals.'
+                    : exercise
+                    ? 'Activities and how long they took, and strength '
+                          'exercises with their sets. Shows each day\'s totals.'
+                    : 'Taken once or more a day. Shows how many a day.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (!food)
+                TextField(
+                  controller: _every,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: sensor
+                        ? 'Replace every'
+                        : exercise
+                        ? 'Exercise every'
+                        : 'Take every',
+                    hintText: sensor
+                        ? '10d; optional'
+                        : exercise
+                        ? '2d; optional'
+                        : '12h; optional',
+                    errorText: _everyError,
+                  ),
+                  onSubmitted: (_) => _save(),
+                ),
+              if (food) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Daily targets, each optional',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                for (final row in const [
+                  [(0, 'Calories', 'kcal'), (1, 'Carbs', 'g')],
+                  [(2, 'Protein', 'g'), (3, 'Fat', 'g')],
+                ])
+                  Row(
+                    children: [
+                      for (final (i, label, unit) in row) ...[
+                        if (i.isOdd) const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _targets[i],
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) {
+                              if (_targetError != null) {
+                                setState(() => _targetError = null);
+                              }
+                            },
+                            decoration: InputDecoration(
+                              labelText: label,
+                              suffixText: unit,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                if (_targetError case final error?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      error,
+                      style: Theme.of(context).textTheme.bodySmall!
+                          .copyWith(color: Theme.of(context).colorScheme.error),
+                    ),
                   ),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              sensor
-                  ? 'Replaced every several days. Shows how long each lasted.'
-                  : food
-                  ? 'What you eat, with its calories, carbs, protein and '
-                        'fat. Shows each day\'s totals.'
-                  : exercise
-                  ? 'Activities and how long they took, and strength '
-                        'exercises with their sets. Shows each day\'s totals.'
-                  : 'Taken once or more a day. Shows how many a day.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            if (!food)
-              TextField(
-                controller: _every,
-                autocorrect: false,
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: sensor
-                      ? 'Replace every'
-                      : exercise
-                      ? 'Exercise every'
-                      : 'Take every',
-                  hintText: sensor
-                      ? '10d; optional'
-                      : exercise
-                      ? '2d; optional'
-                      : '12h; optional',
-                  errorText: _everyError,
+              if (exercise) ...[
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Weights in')),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: 'lb', label: Text('lb')),
+                        ButtonSegment(value: 'kg', label: Text('kg')),
+                      ],
+                      selected: {_weightUnit},
+                      onSelectionChanged: (units) =>
+                          setState(() => _weightUnit = units.single),
+                    ),
+                  ],
                 ),
-                onSubmitted: (_) => _save(),
-              ),
-            if (exercise) ...[
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  const Expanded(child: Text('Weights in')),
-                  SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 'lb', label: Text('lb')),
-                      ButtonSegment(value: 'kg', label: Text('kg')),
-                    ],
-                    selected: {_weightUnit},
-                    onSelectionChanged: (units) =>
-                        setState(() => _weightUnit = units.single),
-                  ),
-                ],
-              ),
+              ],
+              if (!sensor && !food && !exercise)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _dose,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Usual dose',
+                          hintText: '500; optional',
+                          errorText: _doseError,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _unit,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Unit',
+                          hintText: 'mg',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
             ],
-            if (!sensor && !food && !exercise)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: _dose,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'Usual dose',
-                        hintText: '500; optional',
-                        errorText: _doseError,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _unit,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Unit',
-                        hintText: 'mg',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
+          ),
         ),
       ),
       actions: [

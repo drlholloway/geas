@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geas/features/health/food_log.dart';
 import 'package:geas/features/shell/sidebar.dart';
 import 'package:geas/state/home_widget.dart';
 import 'package:geas/state/sync.dart';
@@ -416,6 +417,68 @@ void main() {
       final entry = foodEntries(remote('food')!).single;
       expect(entry.what, 'Granola');
       expect(entry.nutrition, const Nutrition(kcal: 150, protein: 8));
+    });
+
+    testWidgets('daily targets, and today against them', (tester) async {
+      await addFoodLog(tester);
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log food'));
+      await tester.pumpAndSettle();
+      await fill(tester, what: 'Oatmeal', kcal: '300', carbs: '54');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TargetBars), findsNothing);
+
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Daily targets, each optional'), findsOneWidget);
+      await fill(tester, kcal: 'many');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text('Targets are numbers, like 2000.'), findsOneWidget);
+      await fill(tester, kcal: '2000', carbs: '40', protein: '120');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Today: 300 of 2000 kcal · 54 of 40 g carbs · 0 of 120 g protein',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('300 of 2000 kcal  ·  1700 left'), findsOneWidget);
+      expect(find.text('54 of 40 g  ·  14 over'), findsOneWidget);
+      expect(find.text('0 of 120 g  ·  120 left'), findsOneWidget);
+      // The day's heading reads against them too.
+      expect(
+        find.text('300 of 2000 kcal · 54 of 40 g carbs · 0 of 120 g protein'),
+        findsOneWidget,
+      );
+      await sync(tester);
+      expect(remote('food')!.target, '2000kcal 40c 120p');
+
+      // Emptying every target takes them away.
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Protein'))
+            .controller!
+            .text,
+        '120',
+      );
+      await fill(tester, kcal: '', carbs: '', protein: '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TargetBars), findsNothing);
+      expect(find.text('Today: 300 kcal · 54 g carbs'), findsOneWidget);
+      await sync(tester);
+      expect(remote('food')!.target, isNull);
     });
 
     testWidgets('it stays off the Health widget, which only taps', (

@@ -179,25 +179,92 @@ class FoodLogScreen extends ConsumerWidget {
   final Tracker tracker;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => LogScreen(
-    tracker: tracker,
-    logLabel: 'Log food',
-    onLog: () => logFood(context, ref, tracker),
-    days: [
-      for (final day in foodDays(tracker))
-        (
-          day: day.day,
-          total: day.total.label,
-          rows: [
-            for (final entry in day.entries.reversed)
-              (
-                entry: entry.entry,
-                title: entry.what.isEmpty ? 'Something' : entry.what,
-                details: [if (!entry.nutrition.isEmpty) entry.nutrition.label],
-                onTap: () => logFood(context, ref, tracker, editing: entry),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final target = foodTarget(tracker);
+    final today = FoodStats.of(tracker, ref.watch(clockProvider)()).today;
+    return LogScreen(
+      tracker: tracker,
+      logLabel: 'Log food',
+      onLog: () => logFood(context, ref, tracker),
+      progress: target.isEmpty
+          ? null
+          : TargetBars(eaten: today, target: target),
+      days: [
+        for (final day in foodDays(tracker))
+          (
+            day: day.day,
+            total: day.total.against(target),
+            rows: [
+              for (final entry in day.entries.reversed)
+                (
+                  entry: entry.entry,
+                  title: entry.what.isEmpty ? 'Something' : entry.what,
+                  details: [
+                    if (!entry.nutrition.isEmpty) entry.nutrition.label,
+                  ],
+                  onTap: () => logFood(context, ref, tracker, editing: entry),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Today against a food log's daily targets: a bar for each number that
+/// has one, with how much is left or how far over.
+class TargetBars extends StatelessWidget {
+  const TargetBars({super.key, required this.eaten, required this.target});
+
+  final Nutrition eaten, target;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall!.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Column(
+        children: [
+          for (final (name, unit, value, goal) in [
+            ('Calories', 'kcal', eaten.kcal, target.kcal),
+            ('Carbs', 'g', eaten.carbs, target.carbs),
+            ('Protein', 'g', eaten.protein, target.protein),
+            ('Fat', 'g', eaten.fat, target.fat),
+          ])
+            if (goal != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(name, style: theme.textTheme.bodyMedium),
+                        ),
+                        Text(_progress(value ?? 0, goal, unit), style: muted),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: ((value ?? 0) / goal).clamp(0, 1).toDouble(),
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ],
+                ),
               ),
-          ],
-        ),
-    ],
-  );
+        ],
+      ),
+    );
+  }
+
+  /// `770 of 2000 kcal  ·  1230 left`, or `over` past the target.
+  static String _progress(double value, double goal, String unit) {
+    final left = goal.round() - value.round();
+    return '${value.round()} of ${goal.round()} $unit  ·  '
+        '${left >= 0 ? '$left left' : '${-left} over'}';
+  }
 }

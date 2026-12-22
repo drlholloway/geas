@@ -17,6 +17,12 @@ one as a medication, and its Take button adds an empty entry.
   its total, and tapping an entry changes it. In the CLI,
   `geas health add Food --kind food`, then
   `geas log food Oatmeal --kcal 300 --carbs 54`.
+- **Daily food targets:** edit a food log to give it a daily target for
+  calories, carbs, protein or fat, any or all. Today then reads against
+  them ("770 of 2000 kcal"), the log's screen has a bar for each with
+  what's left or how far over, and earlier days read against them too.
+  In the CLI, `geas health target food --kcal 2000 --protein 120`; 0
+  takes one away.
 
 - **Exercise log:** another new kind of thing to track in Health. Log an
   activity and how long it took, or a strength exercise with its sets,

@@ -461,6 +461,8 @@ Orders and packages:
 - [x] Tag `v0.5.0`: folders, Amazon tracking numbers
 - [x] Tag `v0.6.0`: hand-sorted lists, nested folders, desktop sync
       while closed, reminder time and dismissals
+- [x] Tag `v0.7.0`: food log with daily targets, exercise log,
+      YunExpress tracking on yuntrack.com
 
 ## Phase 7: Health tracking (2026-11-15)
 
@@ -642,7 +644,10 @@ strength exercise with its sets, reps and weight.
       on the log's screen, and so is each earlier day's total. Going
       over calories, carbs or fat is flagged in the warning color, today
       and on each earlier day; going over protein isn't
-- [ ] Wiki: food and exercise on the Health page, and screenshots
+- [x] Wiki: food and exercise on the Health page, the command line and
+      the data repo pages, and screenshots (`just screenshots` draws
+      `health-logs`, `health-food`, `health-exercise` and the two log
+      dialogs)
 
 ## Later
 

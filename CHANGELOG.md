@@ -5,6 +5,11 @@ GitHub Release notes.
 
 ## Unreleased
 
+## 0.7.0 — 2026-12-22
+
+A food log with daily targets and an exercise log in Health, and
+YunExpress tracking on yuntrack.com.
+
 Update every device before starting a food or exercise log: 0.6.0 shows
 one as a medication, and its Take button adds an empty entry.
 

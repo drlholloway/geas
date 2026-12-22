@@ -47,7 +47,7 @@ class TrackerStats {
           final age = _daysBetween(LocalDate.of(e.at.toLocal()), today);
           return age >= 0 && age < days;
         }).fold(0, (sum, e) => sum + (e.amount ?? 0));
-    final measured = tracker.unit != null;
+    final measured = tracker.unit != null && !tracker.kind.structured;
     final every = tracker.every;
     return TrackerStats._(
       count: entries.length,

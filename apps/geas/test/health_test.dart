@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geas/features/shell/sidebar.dart';
+import 'package:geas/state/home_widget.dart';
 import 'package:geas/state/sync.dart';
 import 'package:geas_core/geas_core.dart';
 
@@ -272,5 +273,161 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Take now'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('a food log', () {
+    Future<void> addFoodLog(WidgetTester tester) async {
+      await openHealth(tester);
+      await tester.tap(find.byTooltip('Track something'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Food');
+      await tester.tap(find.text('Food log'));
+      await tester.pump();
+      // Nothing is due or dosed in a food log.
+      expect(find.widgetWithText(TextField, 'Take every'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Usual dose'), findsNothing);
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(
+      WidgetTester tester, {
+      String? what,
+      String? kcal,
+      String? carbs,
+      String? protein,
+      String? fat,
+    }) async {
+      for (final (label, text) in [
+        ('What', what),
+        ('Calories', kcal),
+        ('Carbs', carbs),
+        ('Protein', protein),
+        ('Fat', fat),
+      ]) {
+        if (text == null) continue;
+        await tester.enterText(find.widgetWithText(TextField, label), text);
+      }
+      await tester.pump();
+    }
+
+    testWidgets('logging what was eaten, with its numbers', (tester) async {
+      await addFoodLog(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log food'), findsOneWidget);
+
+      // Nothing to log yet, then a number that isn't one.
+      await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+      await tester.pump();
+      expect(find.text('Say what you ate, or give a number.'), findsOneWidget);
+      await fill(tester, what: 'Oatmeal', kcal: 'lots');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+      await tester.pump();
+      expect(
+        find.text('The numbers are plain numbers, like 250.'),
+        findsOneWidget,
+      );
+
+      await fill(tester, kcal: '300', carbs: '54', protein: '10', fat: '5');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Logged 0 min ago  ·  Today 12:00'), findsOneWidget);
+      expect(
+        find.text('Today: 300 kcal · 54 g carbs · 10 g protein · 5 g fat'),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Today: 300 kcal'), findsOneWidget);
+      await sync(tester);
+      final log = remote('food')!;
+      expect(log.kind, TrackerKind.food);
+      expect(log.body, endsWith(' 300kcal 54c 10p 5f Oatmeal\n'));
+      expect(log.entries.single.at.toLocal(), now);
+    });
+
+    testWidgets('a name that would read as a number is refused', (
+      tester,
+    ) async {
+      await addFoodLog(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+      await fill(tester, what: '2c of rice');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+      await tester.pump();
+      expect(
+        find.text('Start with a word: "2c" reads as a number.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('its screen: days with totals, what was eaten before, '
+        'editing and removing', (tester) async {
+      await addFoodLog(tester);
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing logged yet'), findsOneWidget);
+
+      await tester.tap(find.text('Log food'));
+      await tester.pumpAndSettle();
+      await fill(tester, what: 'Oatmeal', kcal: '300', carbs: '54');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+
+      // Typing it again offers it, with the numbers it had.
+      await tester.tap(find.text('Log food'));
+      await tester.pumpAndSettle();
+      await fill(tester, what: 'oat');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oatmeal').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Calories'))
+            .controller!
+            .text,
+        '300',
+      );
+      await fill(tester, kcal: '150', carbs: '');
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Food log  ·  2 logged since Today'), findsOneWidget);
+      expect(find.text('Today'), findsWidgets);
+      expect(find.text('450 kcal · 54 g carbs'), findsOneWidget);
+      expect(find.text('12:00  ·  300 kcal · 54 g carbs'), findsOneWidget);
+      expect(find.text('12:00  ·  150 kcal'), findsOneWidget);
+
+      // Tap one to change it; its time stays.
+      await tester.tap(find.text('12:00  ·  150 kcal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      expect(find.text('Today 12:00'), findsOneWidget);
+      await fill(tester, what: 'Granola', protein: '8');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Granola'), findsOneWidget);
+      expect(find.text('12:00  ·  150 kcal · 8 g protein'), findsOneWidget);
+      expect(find.text('450 kcal · 54 g carbs · 8 g protein'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Remove Oatmeal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Oatmeal'), findsNothing);
+      await sync(tester);
+      final entry = foodEntries(remote('food')!).single;
+      expect(entry.what, 'Granola');
+      expect(entry.nutrition, const Nutrition(kcal: 150, protein: 8));
+    });
+
+    testWidgets('it stays off the Health widget, which only taps', (
+      tester,
+    ) async {
+      expect(
+        healthSnapshot([
+          Tracker(id: 'food', name: 'Food', kind: TrackerKind.food),
+          Tracker(id: 'met', name: 'Metformin'),
+        ], now: now)['trackers'],
+        hasLength(1),
+      );
+    });
   });
 }

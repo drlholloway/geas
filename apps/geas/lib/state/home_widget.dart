@@ -125,7 +125,8 @@ Map<String, Object?> healthSnapshot(
 }) => {
   'version': 1,
   'trackers': [
-    for (final tracker in trackers)
+    // A food log asks what was eaten, which the widget's one tap can't.
+    for (final tracker in trackers.where((t) => !t.kind.structured))
       () {
         final stats = TrackerStats.of(tracker, now);
         return {

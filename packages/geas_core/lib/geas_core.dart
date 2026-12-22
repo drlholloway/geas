@@ -11,6 +11,7 @@ export 'src/due.dart';
 export 'src/due_input.dart';
 export 'src/filter.dart';
 export 'src/folder.dart';
+export 'src/food.dart';
 export 'src/github/git_hash.dart';
 export 'src/github/github_client.dart';
 export 'src/github/http_github_client.dart';

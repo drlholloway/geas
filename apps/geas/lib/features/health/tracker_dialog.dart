@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geas_core/geas_core.dart';
 
 import '../../state/store.dart';
+import 'health_screen.dart' show kindIcon;
 
 /// Asks what to track, then adds it.
 Future<void> addTracker(BuildContext context, WidgetRef ref) async {
@@ -126,6 +127,14 @@ class _TrackerDialogState extends State<_TrackerDialog> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    if (_kind.structured) {
+      try {
+        Navigator.pop(context, widget.onSave(name, _kind, null, null, null));
+      } on FormatException catch (e) {
+        setState(() => _nameError = e.message);
+      }
+      return;
+    }
     Duration? every;
     if (_every.text.trim().isNotEmpty) {
       try {
@@ -163,6 +172,15 @@ class _TrackerDialogState extends State<_TrackerDialog> {
   @override
   Widget build(BuildContext context) {
     final sensor = _kind == TrackerKind.sensor;
+    final food = _kind == TrackerKind.food;
+    // A log filled in by hand and one logged with a tap read their entries
+    // differently, so one can't be edited into the other.
+    final kinds = [
+      for (final kind in TrackerKind.values)
+        if (widget.tracker == null ||
+            kind.structured == widget.tracker!.kind.structured)
+          kind,
+    ];
     return AlertDialog(
       title: Text(widget.tracker == null ? 'Track something' : 'Edit'),
       content: SizedBox(
@@ -178,47 +196,52 @@ class _TrackerDialogState extends State<_TrackerDialog> {
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
                 labelText: 'Name',
-                hintText: sensor ? 'CGM sensor' : 'Metformin',
+                hintText: sensor
+                    ? 'CGM sensor'
+                    : food
+                    ? 'Food'
+                    : 'Metformin',
                 errorText: _nameError,
               ),
             ),
             const SizedBox(height: 16),
-            SegmentedButton<TrackerKind>(
-              segments: const [
-                ButtonSegment(
-                  value: TrackerKind.med,
-                  icon: Icon(Icons.medication_outlined),
-                  label: Text('Medication'),
-                ),
-                ButtonSegment(
-                  value: TrackerKind.sensor,
-                  icon: Icon(Icons.sensors),
-                  label: Text('Sensor'),
-                ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final kind in kinds)
+                  ChoiceChip(
+                    avatar: Icon(kindIcon(kind), size: 18),
+                    showCheckmark: false,
+                    label: Text(kind.label),
+                    selected: kind == _kind,
+                    onSelected: (_) => setState(() => _kind = kind),
+                  ),
               ],
-              selected: {_kind},
-              onSelectionChanged: (kinds) =>
-                  setState(() => _kind = kinds.single),
             ),
             const SizedBox(height: 4),
             Text(
               sensor
                   ? 'Replaced every several days. Shows how long each lasted.'
+                  : food
+                  ? 'What you eat, with its calories, carbs, protein and '
+                        'fat. Shows each day\'s totals.'
                   : 'Taken once or more a day. Shows how many a day.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
-            TextField(
-              controller: _every,
-              autocorrect: false,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                labelText: sensor ? 'Replace every' : 'Take every',
-                hintText: sensor ? '10d; optional' : '12h; optional',
-                errorText: _everyError,
+            if (!food)
+              TextField(
+                controller: _every,
+                autocorrect: false,
+                textInputAction: TextInputAction.done,
+                decoration: InputDecoration(
+                  labelText: sensor ? 'Replace every' : 'Take every',
+                  hintText: sensor ? '10d; optional' : '12h; optional',
+                  errorText: _everyError,
+                ),
+                onSubmitted: (_) => _save(),
               ),
-              onSubmitted: (_) => _save(),
-            ),
-            if (!sensor)
+            if (!sensor && !food)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

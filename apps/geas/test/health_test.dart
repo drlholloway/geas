@@ -430,4 +430,142 @@ void main() {
       );
     });
   });
+
+  group('an exercise log', () {
+    Future<void> addExerciseLog(WidgetTester tester) async {
+      await openHealth(tester);
+      await tester.tap(find.byTooltip('Track something'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Gym');
+      await tester.tap(find.text('Exercise log'));
+      await tester.pump();
+      expect(find.widgetWithText(TextField, 'Usual dose'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Exercise every'),
+        '2d',
+      );
+      await tester.tap(find.text('kg'));
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> enter(
+      WidgetTester tester,
+      String label,
+      String text, [
+      int at = 0,
+    ]) async {
+      await tester.enterText(
+        find.widgetWithText(TextField, label).at(at),
+        text,
+      );
+      await tester.pump();
+    }
+
+    Future<void> save(WidgetTester tester, [String button = 'Log']) async {
+      await tester.tap(find.widgetWithText(FilledButton, button).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an activity and its minutes, from the Health view', (
+      tester,
+    ) async {
+      await addExerciseLog(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await tester.pumpAndSettle();
+      expect(find.text('Log exercise'), findsOneWidget);
+
+      await save(tester);
+      expect(find.text('Say what you did.'), findsOneWidget);
+      await enter(tester, 'Exercise', 'Walk');
+      await enter(tester, 'Minutes', 'a while');
+      await save(tester);
+      expect(find.text('Minutes is a number, like 30.'), findsOneWidget);
+      await enter(tester, 'Minutes', '30');
+      await save(tester);
+
+      expect(find.text('Today: 30 min'), findsOneWidget);
+      expect(find.text('This week: 1 day · 30 min'), findsOneWidget);
+      expect(find.text('Next due Tue 12:00'), findsOneWidget);
+      expect(find.byTooltip('Today: 30 min'), findsOneWidget);
+      await sync(tester);
+      final log = remote('gym')!;
+      expect(log.kind, TrackerKind.exercise);
+      expect(log.unit, 'kg');
+      expect(log.every, const Duration(days: 2));
+      expect(log.body, endsWith(' 30min Walk\n'));
+    });
+
+    testWidgets('sets with reps and weight, last time\'s offered again, '
+        'and a new best', (tester) async {
+      await addExerciseLog(tester);
+      await tester.tap(find.text('Gym'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log exercise'));
+      await tester.pumpAndSettle();
+
+      await enter(tester, 'Exercise', 'Squat');
+      await tester.tap(find.text('Add a set'));
+      await tester.pump();
+      await enter(tester, 'Weight', '60');
+      await save(tester);
+      expect(find.text('Set 1 needs its reps, like 8.'), findsOneWidget);
+      await enter(tester, 'Reps', '5');
+      // A second set starts as a copy of the first.
+      await tester.tap(find.text('Add a set'));
+      await tester.pump();
+      await tester.tap(find.text('Add a set'));
+      await tester.pump();
+      await enter(tester, 'Weight', '100', 2);
+      await tester.tap(find.byTooltip('Remove set 2'));
+      await tester.pump();
+      await save(tester);
+
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('12:00  ·  5 @ 60 kg · 5 @ 100 kg'), findsOneWidget);
+      expect(find.text('2 sets · 800 kg lifted'), findsOneWidget);
+      expect(find.text('Today: 2 sets · 800 kg lifted'), findsOneWidget);
+      // With no minutes logged, the bars count exercises.
+      expect(find.byTooltip('Today: 1'), findsOneWidget);
+
+      // Typing it again starts from the sets it had.
+      await tester.tap(find.text('Log exercise'));
+      await tester.pumpAndSettle();
+      await enter(tester, 'Exercise', 'squ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Squat').last);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Reps'), findsNWidgets(2));
+      await enter(tester, 'Weight', '110', 1);
+      await save(tester);
+      expect(
+        find.text('12:00  ·  5 @ 60 kg · 5 @ 110 kg  ·  new best'),
+        findsOneWidget,
+      );
+
+      // Tap one to change it.
+      await tester.tap(find.text('12:00  ·  5 @ 60 kg · 5 @ 100 kg'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit'), findsOneWidget);
+      await enter(tester, 'Exercise', '3x5');
+      await save(tester, 'Save');
+      expect(
+        find.text('"3x5" would read as sets or minutes. Name it in words.'),
+        findsOneWidget,
+      );
+      await enter(tester, 'Exercise', 'Front squat');
+      await enter(tester, 'Reps', '8', 1);
+      await save(tester, 'Save');
+      expect(find.text('Front squat'), findsOneWidget);
+      expect(find.text('12:00  ·  5 @ 60 kg · 8 @ 100 kg'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Remove Squat'));
+      await tester.pumpAndSettle();
+      await sync(tester);
+      final entry = exerciseEntries(remote('gym')!).single;
+      expect(entry.name, 'Front squat');
+      expect(entry.sets, const [ExerciseSet(5, 60), ExerciseSet(8, 100)]);
+    });
+  });
 }

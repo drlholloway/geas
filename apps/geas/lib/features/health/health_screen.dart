@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../state/store.dart';
 import '../shell/sidebar.dart';
 import '../tasks/due_label.dart';
+import 'exercise_log.dart';
 import 'food_log.dart';
 import 'tracker_dialog.dart';
 
@@ -36,6 +37,24 @@ List<String> trackerLines(Tracker tracker, DateTime now) {
             : '${stats.today} logged today',
       if (food.weekAverage case final average? when food.weekDays > 1)
         'A day this week: ${average.label}',
+    ];
+  }
+  if (tracker.kind == TrackerKind.exercise) {
+    final exercise = ExerciseStats.of(tracker, now);
+    final unit = weightUnit(tracker);
+    final today = exerciseLabel(exercise.today, unit);
+    final week = exerciseLabel(exercise.week, unit);
+    final days = exercise.activeDays;
+    return [
+      'Logged ${spanLabel(stats.sinceLast!)} ago  ·  ${whenLabel(last, now)}',
+      if (today.isNotEmpty)
+        'Today: $today'
+      else
+        stats.today == 0
+            ? 'Nothing logged today'
+            : '${stats.today} logged today',
+      if (days > 0)
+        'This week: ${['$days ${days == 1 ? 'day' : 'days'}', if (week.isNotEmpty) week].join(' · ')}',
     ];
   }
   final gap = stats.averageGap;
@@ -81,13 +100,15 @@ IconData kindIcon(TrackerKind kind) => switch (kind) {
   TrackerKind.med => Icons.medication_outlined,
   TrackerKind.sensor => Icons.sensors,
   TrackerKind.food => Icons.restaurant_outlined,
+  TrackerKind.exercise => Icons.fitness_center,
 };
 
-/// Logs [tracker]: now, with an undo, or for a food log by asking what
-/// was eaten.
+/// Logs [tracker]: now, with an undo, or for a food or exercise log by
+/// asking what was eaten or done.
 void logTracker(BuildContext context, WidgetRef ref, Tracker tracker) =>
     switch (tracker.kind) {
       TrackerKind.food => logFood(context, ref, tracker),
+      TrackerKind.exercise => logExercise(context, ref, tracker),
       _ => logNow(context, ref, tracker),
     };
 
@@ -152,8 +173,8 @@ class HealthScreen extends ConsumerWidget {
                   children: [
                     Text(
                       'Nothing tracked yet.\nAdd a medication or a sensor to '
-                      'log each time you take or replace it, or a food log '
-                      'for what you eat.',
+                      'log each time you take or replace it, or a food or '
+                      'exercise log.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge!.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
@@ -366,12 +387,24 @@ class DailyBars extends StatelessWidget {
     // Calories each day for a food log, how much for a tracker with a unit,
     // else how many times.
     final food = tracker.kind == TrackerKind.food;
-    final unit = food ? 'kcal' : tracker.unit;
+    // Minutes each day for an exercise log, unless none of these days has
+    // any (sets alone were logged): then how many exercises.
+    final minutes = tracker.kind == TrackerKind.exercise
+        ? dailyMinutes(tracker, now, days: days)
+        : null;
+    final timed = minutes != null && minutes.any((m) => m > 0);
+    final unit = food
+        ? 'kcal'
+        : minutes != null
+        ? (timed ? 'min' : null)
+        : tracker.unit;
     final counts = food
         ? [
             for (final n in dailyNutrition(tracker, now, days: days))
               n.kcal ?? 0.0,
           ]
+        : timed
+        ? minutes
         : unit == null
         ? [for (final c in dailyCounts(tracker, now, days: days)) c.toDouble()]
         : dailyAmounts(tracker, now, days: days);

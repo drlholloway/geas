@@ -106,6 +106,12 @@ class _TrackerDialogState extends State<_TrackerDialog> {
   late var _kind = widget.tracker?.kind ?? TrackerKind.med;
   String? _nameError, _everyError, _doseError;
 
+  /// What an exercise log's weights are in.
+  late var _weightUnit = switch (widget.tracker) {
+    Tracker(kind: TrackerKind.exercise, unit: 'kg') => 'kg',
+    _ => 'lb',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -127,7 +133,7 @@ class _TrackerDialogState extends State<_TrackerDialog> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    if (_kind.structured) {
+    if (_kind == TrackerKind.food) {
       try {
         Navigator.pop(context, widget.onSave(name, _kind, null, null, null));
       } on FormatException catch (e) {
@@ -143,6 +149,17 @@ class _TrackerDialogState extends State<_TrackerDialog> {
         setState(() => _everyError = 'Like 12h, 10d or 2w');
         return;
       }
+    }
+    if (_kind == TrackerKind.exercise) {
+      try {
+        Navigator.pop(
+          context,
+          widget.onSave(name, _kind, every, _weightUnit, null),
+        );
+      } on FormatException catch (e) {
+        setState(() => _nameError = e.message);
+      }
+      return;
     }
     final unit = _unit.text.trim();
     final doseText = _dose.text.trim();
@@ -173,12 +190,14 @@ class _TrackerDialogState extends State<_TrackerDialog> {
   Widget build(BuildContext context) {
     final sensor = _kind == TrackerKind.sensor;
     final food = _kind == TrackerKind.food;
+    final exercise = _kind == TrackerKind.exercise;
     // A log filled in by hand and one logged with a tap read their entries
     // differently, so one can't be edited into the other.
     final kinds = [
       for (final kind in TrackerKind.values)
         if (widget.tracker == null ||
-            kind.structured == widget.tracker!.kind.structured)
+            kind == widget.tracker!.kind ||
+            (!kind.structured && !widget.tracker!.kind.structured))
           kind,
     ];
     return AlertDialog(
@@ -200,6 +219,8 @@ class _TrackerDialogState extends State<_TrackerDialog> {
                     ? 'CGM sensor'
                     : food
                     ? 'Food'
+                    : exercise
+                    ? 'Exercise'
                     : 'Metformin',
                 errorText: _nameError,
               ),
@@ -226,6 +247,9 @@ class _TrackerDialogState extends State<_TrackerDialog> {
                   : food
                   ? 'What you eat, with its calories, carbs, protein and '
                         'fat. Shows each day\'s totals.'
+                  : exercise
+                  ? 'Activities and how long they took, and strength '
+                        'exercises with their sets. Shows each day\'s totals.'
                   : 'Taken once or more a day. Shows how many a day.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -235,13 +259,39 @@ class _TrackerDialogState extends State<_TrackerDialog> {
                 autocorrect: false,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: sensor ? 'Replace every' : 'Take every',
-                  hintText: sensor ? '10d; optional' : '12h; optional',
+                  labelText: sensor
+                      ? 'Replace every'
+                      : exercise
+                      ? 'Exercise every'
+                      : 'Take every',
+                  hintText: sensor
+                      ? '10d; optional'
+                      : exercise
+                      ? '2d; optional'
+                      : '12h; optional',
                   errorText: _everyError,
                 ),
                 onSubmitted: (_) => _save(),
               ),
-            if (!sensor && !food)
+            if (exercise) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(child: Text('Weights in')),
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 'lb', label: Text('lb')),
+                      ButtonSegment(value: 'kg', label: Text('kg')),
+                    ],
+                    selected: {_weightUnit},
+                    onSelectionChanged: (units) =>
+                        setState(() => _weightUnit = units.single),
+                  ),
+                ],
+              ),
+            ],
+            if (!sensor && !food && !exercise)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

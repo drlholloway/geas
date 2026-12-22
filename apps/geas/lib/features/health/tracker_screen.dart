@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../state/store.dart';
 import '../folders/folder_actions.dart';
 import '../tasks/due_label.dart';
+import 'exercise_log.dart';
 import 'food_log.dart';
 import 'health_screen.dart';
 import 'tracker_dialog.dart';
@@ -26,6 +27,9 @@ class TrackerScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
     final tracker = store.trackerById(id);
     final back = BackButton(onPressed: () => context.go('/health'));
+    if (tracker?.kind == TrackerKind.exercise) {
+      return ExerciseLogScreen(tracker: tracker!);
+    }
     if (tracker?.kind == TrackerKind.food) {
       return FoodLogScreen(tracker: tracker!);
     }

@@ -144,6 +144,61 @@ void main() {
     await shot(tester, 'health-tracker');
   });
 
+  shotTest('food and exercise logs', (tester) async {
+    await app.seed();
+    final (food, gym) = _logs();
+    app.github.push({
+      trackerPath(food.id): utf8.encode(food.encode()),
+      trackerPath(gym.id): utf8.encode(gym.encode()),
+    }, message: 'logs');
+    await pump(tester, app);
+    await go(tester, 'Health');
+    await shot(tester, 'health-logs');
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'health-food');
+    await tester.tap(find.text('Log food'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'What'), 'Oat');
+    await shot(tester, 'health-food-log');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    await shot(tester, 'health-exercise');
+    await tester.tap(find.text('Log exercise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Exercise'), 'Squ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Squat').last);
+    await shot(tester, 'health-exercise-log');
+  });
+
+  shotTest('food and exercise logs on a phone', (tester) async {
+    await app.seed();
+    final (food, gym) = _logs();
+    app.github.push({
+      trackerPath(food.id): utf8.encode(food.encode()),
+      trackerPath(gym.id): utf8.encode(gym.encode()),
+    }, message: 'logs');
+    await pump(tester, app, size: phone);
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    await go(tester, 'Health');
+    await tester.drag(find.text('CGM sensor'), const Offset(0, -300));
+    await shot(tester, 'phone-health-logs');
+    await tester.tap(find.text('Gym'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log exercise'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Exercise'), 'Squ');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Squat').last);
+    await shot(tester, 'phone-exercise-log');
+  });
+
   shotTest('health on a phone', (tester) async {
     await app.seed();
     await pump(tester, app, size: phone);
@@ -343,6 +398,85 @@ void pushOrders(TestApp app) {
 }
 
 /// A test that draws with shadows, as the app does.
+/// A food log and an exercise log with two weeks in them.
+(Tracker, Tracker) _logs() {
+  var food = Tracker(
+    id: 'food',
+    name: 'Food',
+    kind: TrackerKind.food,
+    order: 3,
+  );
+  var gym = Tracker(
+    id: 'gym',
+    name: 'Gym',
+    kind: TrackerKind.exercise,
+    every: const Duration(days: 2),
+    unit: 'lb',
+    order: 4,
+  );
+  const meals = [
+    (
+      8,
+      'Oatmeal with berries',
+      Nutrition(kcal: 320, carbs: 54, protein: 11, fat: 6),
+    ),
+    (
+      12,
+      'Chicken salad',
+      Nutrition(kcal: 450, carbs: 18, protein: 38, fat: 24),
+    ),
+    (15, 'Coffee', Nutrition.none),
+    (
+      19,
+      'Salmon, rice and greens',
+      Nutrition(kcal: 640, carbs: 62, protein: 40, fat: 22),
+    ),
+  ];
+  for (var day = 13; day >= 0; day--) {
+    final morning = DateTime(now.year, now.month, now.day - day);
+    for (final (hour, what, nutrition) in meals) {
+      final at = morning.add(Duration(hours: hour, minutes: day * 3 % 25));
+      if (at.isAfter(now) || (day % 5 == 3 && hour == 15)) continue;
+      food = food.log(
+        at,
+        note: foodText(
+          what,
+          nutrition.isEmpty ? nutrition : nutrition + Nutrition(kcal: day * 12),
+        ),
+      );
+    }
+    if (day % 2 == 1) {
+      gym = gym.log(
+        morning.add(const Duration(hours: 7)),
+        note: exerciseText('Walk', minutes: 30 + day % 3 * 5),
+      );
+    } else {
+      final at = morning.add(const Duration(hours: 9));
+      final top = 225.0 - day * 5;
+      gym = gym
+          .log(
+            at,
+            note: exerciseText(
+              'Squat',
+              minutes: 20,
+              sets: [
+                const ExerciseSet(5, 135),
+                for (var i = 0; i < 3; i++) ExerciseSet(5, top),
+              ],
+            ),
+          )
+          .log(
+            at.add(const Duration(minutes: 25)),
+            note: exerciseText(
+              'Pull-up',
+              sets: List.filled(3, const ExerciseSet(8)),
+            ),
+          );
+    }
+  }
+  return (food, gym);
+}
+
 void shotTest(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (tester) async {
     debugDisableShadows = false;

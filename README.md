@@ -18,7 +18,7 @@ are plain Markdown files in a repo you own.
   often: doses or amounts a day, days of wear, and when the next is due.
   On Android, a home-screen widget logs one with a tap.
 - **Food log:** what you ate, with calories, carbs, protein and fat, and
-  each day's totals.
+  each day's totals against your daily targets.
 - **Exercise log:** activities and minutes, and strength exercises with
   sets, reps and weight; each day's totals and new bests.
 - **Eisenhower matrix:** Do, Schedule, Delegate and Drop, one per priority.
@@ -70,6 +70,7 @@ geas take metformin               # log a dose now; --at 8am for earlier
 geas health                       # last taken, doses a day, sensor wear
 geas health add Food --kind food
 geas log food Oatmeal --kcal 300 --carbs 54 --protein 10 --fat 5
+geas health target food --kcal 2000 --protein 120
 geas health add Gym --kind exercise
 geas log gym 30min Walk
 geas log gym Squat 5@135 3x5@225  # a set is reps@weight or sets x reps

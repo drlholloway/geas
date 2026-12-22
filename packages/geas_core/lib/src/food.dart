@@ -50,6 +50,21 @@ class Nutrition {
         if (fat != null) '${fat!.round()} g fat',
       ].join(' · ');
 
+  /// In words against a day's [target], for each number either has:
+  /// `770 of 2000 kcal · 72 of 250 g carbs · 49 g protein`.
+  String against(Nutrition target) {
+    String? part(double? value, double? goal, String unit) => switch (goal) {
+          null => value == null ? null : '${value.round()} $unit',
+          _ => '${(value ?? 0).round()} of ${goal.round()} $unit',
+        };
+    return [
+      part(kcal, target.kcal, 'kcal'),
+      part(carbs, target.carbs, 'g carbs'),
+      part(protein, target.protein, 'g protein'),
+      part(fat, target.fat, 'g fat'),
+    ].nonNulls.join(' · ');
+  }
+
   @override
   bool operator ==(Object other) =>
       other is Nutrition &&
@@ -122,6 +137,25 @@ String foodText(String what, Nutrition nutrition) => [
       if (!nutrition.isEmpty) nutrition.text,
       ...what.trim().split(_space).where((w) => w.isNotEmpty),
     ].join(' ');
+
+/// The daily targets of the food log [tracker]: its `target` key, written
+/// like an entry's numbers (`2000kcal 250c 120p 70f`). A bare number is
+/// calories. Empty if it has none; a target of zero isn't one.
+Nutrition foodTarget(Tracker tracker) {
+  final text = tracker.target?.trim() ?? '';
+  final bare = double.tryParse(text);
+  final read = bare != null ? Nutrition(kcal: bare) : parseFood(text).$1;
+  double? positive(double? value) => value == null || value <= 0 ? null : value;
+  return Nutrition(
+    kcal: positive(read.kcal),
+    carbs: positive(read.carbs),
+    protein: positive(read.protein),
+    fat: positive(read.fat),
+  );
+}
+
+/// [target] as the `target` key holds it, or null for none.
+String? targetText(Nutrition target) => target.isEmpty ? null : target.text;
 
 /// Every entry of the food log [tracker], oldest first.
 List<FoodEntry> foodEntries(Tracker tracker) =>

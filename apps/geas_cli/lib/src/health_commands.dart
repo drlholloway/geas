@@ -40,6 +40,7 @@ String trackerSummary(Tracker tracker, DateTime now) {
       'logged ${spanLabel(since)} ago',
       if (!target.isEmpty)
         'today ${food.today.against(target)}'
+            '${_over(food.today, target)}'
       else if (!food.today.isEmpty)
         'today ${food.today.label}'
       else
@@ -220,7 +221,8 @@ class HealthCommand extends GeasCommand {
     for (final day in foodDays(tracker)) {
       if (left <= 0) break;
       out.writeln('  ${formatDate(day.day)}'
-          '${day.total.isEmpty ? '' : '  ${day.total.against(target)}'}');
+          '${day.total.isEmpty ? '' : '  ${day.total.against(target)}'}'
+          '${_over(day.total, target)}');
       for (final entry in day.entries.reversed.take(left)) {
         final t = entry.at.toLocal();
         out.writeln([
@@ -610,5 +612,12 @@ extension on LogCommand {
     return 0;
   }
 }
+
+/// ` (over on calories)` for a day past a target worth staying under.
+String _over(Nutrition day, Nutrition target) =>
+    switch (day.overLabel(target)) {
+      null => '',
+      final over => ' (${over.toLowerCase()})',
+    };
 
 String _times(int n) => n == 1 ? '1 time' : '$n times';

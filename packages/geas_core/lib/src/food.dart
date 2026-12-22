@@ -65,6 +65,27 @@ class Nutrition {
     ].nonNulls.join(' · ');
   }
 
+  /// Which of these numbers are past [target], among the ones generally
+  /// worth staying under: `calories`, `carbs` and `fat`. Going past a
+  /// protein target isn't a problem, so it's never listed. Compared as
+  /// shown, to the whole number.
+  List<String> over(Nutrition target) {
+    bool past(double? value, double? goal) =>
+        goal != null && (value ?? 0).round() > goal.round();
+    return [
+      if (past(kcal, target.kcal)) 'calories',
+      if (past(carbs, target.carbs)) 'carbs',
+      if (past(fat, target.fat)) 'fat',
+    ];
+  }
+
+  /// [over] in words: `Over on calories and carbs`, or null if none is.
+  String? overLabel(Nutrition target) => switch (over(target)) {
+        [] => null,
+        [final one] => 'Over on $one',
+        [...final most, final last] => 'Over on ${most.join(', ')} and $last',
+      };
+
   @override
   bool operator ==(Object other) =>
       other is Nutrition &&

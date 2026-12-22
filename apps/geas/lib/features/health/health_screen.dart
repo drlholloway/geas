@@ -86,6 +86,14 @@ List<String> trackerLines(Tracker tracker, DateTime now) {
   ];
 }
 
+/// "Over on calories and carbs today" for a food log past a daily target
+/// that's worth staying under; else null.
+String? overLine(Tracker tracker, DateTime now) {
+  if (tracker.kind != TrackerKind.food) return null;
+  final over = FoodStats.of(tracker, now).today.overLabel(foodTarget(tracker));
+  return over == null ? null : '$over today';
+}
+
 /// "Next due Today 20:00", or "Due since Yesterday 09:00" once that's
 /// passed; null for a tracker with no `every` or nothing logged.
 ({String text, bool overdue})? dueLine(Tracker tracker, DateTime now) {
@@ -325,6 +333,14 @@ class _TrackerCard extends ConsumerWidget {
                         const SizedBox(height: 2),
                         for (final line in trackerLines(tracker, now))
                           Text(line, style: muted),
+                        if (overLine(tracker, now) case final over?)
+                          Text(
+                            over,
+                            style: muted.copyWith(
+                              color: warningColor(colors),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         if (due != null)
                           Text(
                             due.text,

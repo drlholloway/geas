@@ -6,6 +6,9 @@ GitHub Release notes.
 ## Unreleased
 
 ### Changed
+- **YunExpress tracking:** `YT…` numbers now open on YunExpress's own
+  tracking site, yuntrack.com, in place of GOFO's. Packages already saved
+  pick this up with no change to their files.
 - **License:** Geas is now free software under the GNU Affero General
   Public License, version 3 only (AGPL-3.0-only). Versions up to 0.6.0
   remain under the PolyForm Shield License 1.0.0.

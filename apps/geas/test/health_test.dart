@@ -452,6 +452,21 @@ void main() {
       expect(find.text('300 of 2000 kcal  ·  1700 left'), findsOneWidget);
       expect(find.text('54 of 40 g  ·  14 over'), findsOneWidget);
       expect(find.text('0 of 120 g  ·  120 left'), findsOneWidget);
+      // Over on carbs is flagged, here and on the card; the bar turns too.
+      final flagged = tester.widget<Text>(find.text('54 of 40 g  ·  14 over'));
+      expect(flagged.style!.fontWeight, FontWeight.w600);
+      expect(
+        tester
+            .widget<Text>(find.text('300 of 2000 kcal  ·  1700 left'))
+            .style!
+            .fontWeight,
+        isNot(FontWeight.w600),
+      );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Over on carbs today'), findsOneWidget);
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
       // The day's heading reads against them too.
       expect(
         find.text('300 of 2000 kcal · 54 of 40 g carbs · 0 of 120 g protein'),

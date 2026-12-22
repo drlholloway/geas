@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geas_core/geas_core.dart';
 
+import '../../app/theme.dart';
 import '../../state/store.dart';
 import 'log_screen.dart';
 
@@ -224,15 +225,25 @@ class TargetBars extends StatelessWidget {
     final muted = theme.textTheme.bodySmall!.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+    // Calories, carbs and fat are flagged once past their target; more
+    // protein than planned isn't a problem.
+    final warning = warningColor(theme.colorScheme);
+    final over = eaten.over(target);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: Column(
         children: [
-          for (final (name, unit, value, goal) in [
-            ('Calories', 'kcal', eaten.kcal, target.kcal),
-            ('Carbs', 'g', eaten.carbs, target.carbs),
-            ('Protein', 'g', eaten.protein, target.protein),
-            ('Fat', 'g', eaten.fat, target.fat),
+          for (final (name, unit, value, goal, flagged) in [
+            (
+              'Calories',
+              'kcal',
+              eaten.kcal,
+              target.kcal,
+              over.contains('calories'),
+            ),
+            ('Carbs', 'g', eaten.carbs, target.carbs, over.contains('carbs')),
+            ('Protein', 'g', eaten.protein, target.protein, false),
+            ('Fat', 'g', eaten.fat, target.fat, over.contains('fat')),
           ])
             if (goal != null)
               Padding(
@@ -244,13 +255,22 @@ class TargetBars extends StatelessWidget {
                         Expanded(
                           child: Text(name, style: theme.textTheme.bodyMedium),
                         ),
-                        Text(_progress(value ?? 0, goal, unit), style: muted),
+                        Text(
+                          _progress(value ?? 0, goal, unit),
+                          style: flagged
+                              ? muted.copyWith(
+                                  color: warning,
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : muted,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     LinearProgressIndicator(
                       value: ((value ?? 0) / goal).clamp(0, 1).toDouble(),
                       minHeight: 6,
+                      color: flagged ? warning : null,
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ],

@@ -289,6 +289,16 @@ void main() {
         contains('  Mon 2026-11-09  300 of 2000 kcal · 54 of 250 g carbs · '
             '0 of 120 g protein\n'));
 
+    // Past calories, carbs or fat is called out; protein isn't.
+    await run(['health', 'target', 'food', '--carbs', '50', '--protein', '10']);
+    expect(
+      await run(['log', 'food', 'Eggs', '--protein', '30']),
+      contains('today 300 of 2000 kcal · 54 of 50 g carbs · '
+          '30 of 10 g protein (over on carbs).'),
+    );
+    expect(await run(['health', 'show', 'food']),
+        contains('30 of 10 g protein (over on carbs)\n'));
+
     // 0 takes one away.
     await run([
       'health',

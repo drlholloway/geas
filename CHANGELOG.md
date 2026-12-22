@@ -21,6 +21,8 @@ one as a medication, and its Take button adds an empty entry.
   calories, carbs, protein or fat, any or all. Today then reads against
   them ("770 of 2000 kcal"), the log's screen has a bar for each with
   what's left or how far over, and earlier days read against them too.
+  Going over on calories, carbs or fat is flagged; more protein than
+  planned isn't.
   In the CLI, `geas health target food --kcal 2000 --protein 120`; 0
   takes one away.
 

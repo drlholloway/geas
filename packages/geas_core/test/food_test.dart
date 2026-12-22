@@ -137,6 +137,20 @@ void main() {
       expect(of('plenty').isEmpty, isTrue);
     });
 
+    test('going over calories, carbs or fat is flagged; protein is not', () {
+      const target = Nutrition(kcal: 2000, carbs: 250, protein: 120, fat: 70);
+      const day = Nutrition(kcal: 2100, carbs: 250.4, protein: 150, fat: 71);
+      expect(day.over(target), ['calories', 'fat']);
+      expect(day.overLabel(target), 'Over on calories and fat');
+      expect(
+        const Nutrition(kcal: 2001, carbs: 300, fat: 90).overLabel(target),
+        'Over on calories, carbs and fat',
+      );
+      expect(const Nutrition(carbs: 251).overLabel(target), 'Over on carbs');
+      expect(const Nutrition(protein: 500).overLabel(target), isNull);
+      expect(day.overLabel(Nutrition.none), isNull);
+    });
+
     test('a day reads against them', () {
       const target = Nutrition(kcal: 2000, protein: 120);
       expect(

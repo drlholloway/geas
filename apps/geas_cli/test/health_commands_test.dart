@@ -199,7 +199,63 @@ void main() {
     expect(await geas(['log', 'food', 'Tea', '--kcal', 'some']), isNot(0));
     expect(await geas(['log', 'food', 'Tea', '--amount', '2']), isNot(0));
     expect(await geas(['log', 'metformin', 'Tea']), isNot(0));
-    expect('${geas.err}', contains('isn\'t a food log'));
+    expect('${geas.err}', contains('isn\'t a food or exercise log'));
     expect(await geas(['log', 'metformin', '--kcal', '5']), isNot(0));
+  });
+
+  test('an exercise log: activities, sets, and each day\'s total', () async {
+    expect(
+        await run(
+            ['health', 'add', 'Gym', '--kind', 'exercise', '--every', '2d']),
+        contains('Tracking Gym (gym). Log with `geas log gym 30min Walk`'));
+    expect(remote('gym').unit, 'lb');
+    expect(
+        await geas(
+            ['health', 'add', 'Runs', '--kind', 'exercise', '--unit', 'stone']),
+        isNot(0));
+
+    await run(['log', 'gym', 'Squat', '3x5@185', '--at', 'yesterday 6pm']);
+    await run(['log', 'gym', '30min', 'Walk', '--at', '8am']);
+    await run(['log', 'gym', 'Row', '--min', '10', '--at', '9am']);
+    expect(
+      await run(
+          ['log', 'gym', 'squat', '5@135', '3x5@205', '--note', 'felt strong']),
+      'Logged squat in Gym at 2026-11-09 12:00; logged 0 min ago, '
+      'today 40 min · 4 sets · 3750 lb lifted, '
+      'this week 2 days · 40 min · 7 sets · 6525 lb lifted.\n',
+    );
+
+    final log = remote('gym');
+    expect(log.kind, TrackerKind.exercise);
+    expect(log.body, contains(' 30min Walk\n'));
+    expect(log.body, contains(' 10min Row\n'));
+    expect(log.body, contains(' squat 5@135 3x5@205 felt strong\n'));
+
+    final shown = await run(['health', 'show', 'gym']);
+    expect(shown, contains('Gym (gym), exercise log, every 2 days\n'));
+    expect(shown, contains('  Next due 2026-11-11 12:00.\n'));
+    expect(shown,
+        contains('  Mon 2026-11-09  40 min · 4 sets · 3750 lb lifted\n'));
+    expect(
+        shown,
+        contains('    12:00  squat  5 @ 135 lb · 3×5 @ 205 lb  new best  '
+            'felt strong\n'));
+    expect(shown, contains('    08:00  Walk  30 min\n'));
+    expect(shown, contains('  Sun 2026-11-08  3 sets · 2775 lb lifted\n'));
+    expect(shown, contains('    18:00  Squat  3×5 @ 185 lb\n'));
+  });
+
+  test('an exercise log needs a name, and takes no nutrition', () async {
+    await run(['health', 'add', 'Gym', '--kind', 'exercise', '--unit', 'kg']);
+    await run(['health', 'add', 'Food', '--kind', 'food']);
+    expect(remote('gym').unit, 'kg');
+    expect(await geas(['log', 'gym']), isNot(0));
+    expect('${geas.err}', contains('Say what you did'));
+    expect(await geas(['log', 'gym', '3x5@100']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--min', 'long']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--kcal', '100']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--note', 'sunny']), isNot(0));
+    expect(await geas(['log', 'food', 'Tea', '--min', '5']), isNot(0));
+    expect('${geas.err}', contains('isn\'t an exercise log'));
   });
 }

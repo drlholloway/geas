@@ -9,6 +9,7 @@ export 'src/archive.dart';
 export 'src/checklist.dart';
 export 'src/due.dart';
 export 'src/due_input.dart';
+export 'src/exercise.dart';
 export 'src/filter.dart';
 export 'src/folder.dart';
 export 'src/food.dart';

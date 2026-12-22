@@ -167,6 +167,28 @@ words before the name count. A food log has no `every`, `unit` or `dose`.
 Builds from before 0.7.0 read an unknown kind as a medication and keep the
 file as it is.
 
+An exercise log is a tracker with `kind: exercise` (2026-12-22). Each
+entry is one activity or one strength exercise:
+
+```markdown
+---
+id: gym
+name: Gym
+kind: exercise
+every: 2d                      # optional, as for a medication
+unit: lb                       # what weights are in: lb (the default) or kg
+order: 4
+---
+- 2026-12-22T07:00:00-06:00 30min Walk
+- 2026-12-22T18:00:00-06:00 Squat 5@135 3x5@225 felt strong
+- 2026-12-22T18:20:00-06:00 Pull-up 3x8
+```
+
+A first word like `30min` is how long it took. The name runs up to the
+first set. A set is `reps@weight`, or `sets x reps` with or without a
+weight (`5@135`, `3x5@225`, `3x8`); a bare number is part of the name.
+Anything after the sets is a note.
+
 ## Merge and sync
 
 Each device keeps `base/` (the data as of the last successful sync, plus that
@@ -597,11 +619,26 @@ strength exercise with its sets, reps and weight.
 - [x] CLI: `geas health add <name> --kind food`, `geas log <log> <what>
       [--kcal] [--carbs] [--protein] [--fat]` (or the numbers as written
       in the file), and `geas health show` a day at a time
-- [ ] Exercise log
+- [x] Core: `TrackerKind.exercise`, and `exercise.dart`: `ExerciseEntry`
+      and `ExerciseSet` read from and written to an entry's text,
+      `exerciseDays` with each day's minutes, sets and weight moved,
+      `dailyMinutes`, `ExerciseStats` (today and the week),
+      `knownExercises` and `personalBests`
+- [x] App: an exercise log's card shows today and the week, with a bar
+      of minutes per day (or of exercises, if no minutes were logged).
+      Log asks for the exercise, minutes and sets, each set its reps and
+      weight; an exercise done before starts from its last sets. Its
+      screen lists each day with its total and marks a new best. Editing
+      it sets how often it's due and whether weights are in lb or kg
+- [x] CLI: `geas health add <name> --kind exercise [--unit kg]`,
+      `geas log <log> 30min Walk`, `geas log <log> Squat 3x5@225`, and
+      `geas health show` a day at a time
 - [ ] Wiki: food and exercise on the Health page, and screenshots
 
 ## Later
 
+- Exercise log: distance for runs and rides, a chart of one exercise's
+  weight over time, and saved routines to start a workout from
 - Food log: daily targets for calories and each macro, shown against the
   day's total; looking foods up in a nutrition database or by barcode
 

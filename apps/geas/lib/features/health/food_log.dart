@@ -6,13 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../state/store.dart';
 import '../tasks/due_label.dart';
 import 'health_screen.dart';
+import 'log_time.dart';
 import 'tracker_screen.dart';
-
-String _clock(DateTime at) {
-  final t = at.toLocal();
-  return '${t.hour.toString().padLeft(2, '0')}:'
-      '${t.minute.toString().padLeft(2, '0')}';
-}
 
 /// Asks what was eaten and its numbers, then logs it in [tracker]. With
 /// [editing], changes that entry instead.
@@ -92,20 +87,13 @@ class _FoodDialogState extends State<_FoodDialog> {
   Future<void> _pickTime() async {
     final now = widget.now;
     final from = _at ?? widget.editing?.at.toLocal() ?? now;
-    final day = await showDatePicker(
-      context: context,
-      initialDate: from,
-      firstDate: DateTime(now.year - 5),
-      lastDate: now,
+    final at = await pickLogTime(
+      context,
+      now: now,
+      from: from,
       helpText: 'When did you eat it?',
     );
-    if (day == null || !mounted) return;
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(from),
-    );
-    if (time == null || !mounted) return;
-    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (at == null || !mounted) return;
     setState(() {
       if (at.isAfter(now)) {
         _error = 'That hasn\'t happened yet.';
@@ -221,26 +209,7 @@ class _FoodDialogState extends State<_FoodDialog> {
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.schedule,
-                    size: 18,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      at == null ? 'Now' : whenLabel(at, widget.now),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _pickTime,
-                    child: const Text('Another time'),
-                  ),
-                ],
-              ),
+              WhenRow(at: at, now: widget.now, onPick: _pickTime),
               if (_error case final error?)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -382,7 +351,7 @@ class FoodLogScreen extends ConsumerWidget {
                 title: Text(name),
                 subtitle: Text(
                   [
-                    _clock(row.at),
+                    clockLabel(row.at),
                     if (!row.nutrition.isEmpty) row.nutrition.label,
                   ].join('  ·  '),
                 ),

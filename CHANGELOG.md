@@ -5,8 +5,8 @@ GitHub Release notes.
 
 ## Unreleased
 
-Update every device before starting a food log: 0.6.0 shows one as a
-medication, and its Take button adds an empty entry.
+Update every device before starting a food or exercise log: 0.6.0 shows
+one as a medication, and its Take button adds an empty entry.
 
 ### Added
 - **Food log:** a new kind of thing to track in Health. Log what you ate
@@ -17,6 +17,17 @@ medication, and its Take button adds an empty entry.
   its total, and tapping an entry changes it. In the CLI,
   `geas health add Food --kind food`, then
   `geas log food Oatmeal --kcal 300 --carbs 54`.
+
+- **Exercise log:** another new kind of thing to track in Health. Log an
+  activity and how long it took, or a strength exercise with its sets,
+  each with reps and weight in lb or kg. An exercise you've done before
+  starts from the sets it had last time. The card shows today and the
+  week (days active, minutes, sets and weight lifted) with a bar for each
+  day; the log's own screen lists every day with its total and marks a
+  new best when you lift more than ever before. It can be due every so
+  often, with a reminder, like a medication. In the CLI,
+  `geas health add Gym --kind exercise`, then `geas log gym 30min Walk`
+  or `geas log gym Squat 5@135 3x5@225`.
 
 ### Changed
 - **YunExpress tracking:** `YT…` numbers now open on YunExpress's own

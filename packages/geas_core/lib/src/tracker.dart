@@ -22,7 +22,12 @@ enum TrackerKind {
 
   /// A food log: each entry is something eaten, with its calories, carbs,
   /// protein and fat. See `food.dart`.
-  food('food', 'Food log', 'Log', 'Logged');
+  food('food', 'Food log', 'Log', 'Logged'),
+
+  /// An exercise log: each entry is an activity and how long it took, or a
+  /// strength exercise with its sets. Its `unit` is what weights are in
+  /// (`lb` or `kg`). See `exercise.dart`.
+  exercise('exercise', 'Exercise log', 'Log', 'Logged');
 
   const TrackerKind(this.yaml, this.label, this.action, this.done);
 
@@ -33,10 +38,10 @@ enum TrackerKind {
   /// The verb on the button that logs it, and its past tense.
   final String action, done;
 
-  /// Whether each entry is filled in by hand (what was eaten) instead of
-  /// being logged with one tap. Such a tracker has no unit or usual dose;
-  /// the text of each entry carries its own numbers.
-  bool get structured => this == food;
+  /// Whether each entry is filled in by hand (what was eaten, or the
+  /// exercise done) instead of being logged with one tap. Such a tracker
+  /// has no usual dose; the text of each entry carries its own numbers.
+  bool get structured => this == food || this == exercise;
 
   /// Reads the file form. A kind this build doesn't know reads as [med];
   /// the file keeps what it says.

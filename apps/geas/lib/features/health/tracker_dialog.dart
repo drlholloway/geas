@@ -5,11 +5,17 @@ import 'package:geas_core/geas_core.dart';
 import '../../state/store.dart';
 import 'health_screen.dart' show kindIcon;
 
-/// Asks what to track, then adds it.
-Future<void> addTracker(BuildContext context, WidgetRef ref) async {
+/// Asks what to track, starting on [kind], then adds it. Returns what was
+/// added, or null if nothing was.
+Future<Tracker?> addTracker(
+  BuildContext context,
+  WidgetRef ref, {
+  TrackerKind kind = TrackerKind.med,
+}) async {
   final created = await showDialog<Tracker>(
     context: context,
     builder: (context) => _TrackerDialog(
+      kind: kind,
       onSave: (name, kind, every, unit, dose, target) => newTracker(
         name,
         ref.read(taskStoreProvider).trackers,
@@ -23,6 +29,7 @@ Future<void> addTracker(BuildContext context, WidgetRef ref) async {
   if (created != null) {
     ref.read(taskStoreProvider.notifier).saveTracker(created);
   }
+  return created;
 }
 
 /// Edits [tracker]'s name, kind and how often it's due.
@@ -71,10 +78,16 @@ Future<void> editTracker(
 }
 
 class _TrackerDialog extends StatefulWidget {
-  const _TrackerDialog({this.tracker, required this.onSave});
+  const _TrackerDialog({
+    this.tracker,
+    this.kind = TrackerKind.med,
+    required this.onSave,
+  });
 
-  /// The tracker being edited, or null for a new one.
+  /// The tracker being edited, or null for a new one, which starts as
+  /// [kind].
   final Tracker? tracker;
+  final TrackerKind kind;
 
   /// Makes the tracker to save, throwing [FormatException] if it can't be.
   final Tracker Function(
@@ -106,7 +119,7 @@ class _TrackerDialogState extends State<_TrackerDialog> {
       final dose => formatAmount(dose),
     },
   );
-  late var _kind = widget.tracker?.kind ?? TrackerKind.med;
+  late var _kind = widget.tracker?.kind ?? widget.kind;
   String? _nameError, _everyError, _doseError, _targetError;
 
   /// A food log's daily targets: calories, then grams of carbs, protein

@@ -9,6 +9,7 @@ import '../shell/sidebar.dart';
 import '../tasks/due_label.dart';
 import 'exercise_log.dart';
 import 'food_log.dart';
+import 'health_section.dart';
 import 'tracker_dialog.dart';
 
 /// The day and time of [at] here: "Today 08:02", "Nov 12 20:15".
@@ -144,123 +145,231 @@ void logNow(BuildContext context, WidgetRef ref, Tracker tracker) {
     );
 }
 
-/// Medications, sensors and anything else logged each time it happens:
-/// when each was last logged and how often, with a button to log it now.
-class HealthScreen extends ConsumerWidget {
+/// Medications and sensors, food logs and exercise logs, a tab each: when
+/// each was last logged and how often, with a button to log it now.
+class HealthScreen extends ConsumerStatefulWidget {
   const HealthScreen({super.key});
+
+  @override
+  ConsumerState<HealthScreen> createState() => _HealthScreenState();
+}
+
+class _HealthScreenState extends ConsumerState<HealthScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+
+  HealthSection get _section => HealthSection.values[_tabs.index];
+
+  @override
+  void initState() {
+    super.initState();
+    final section =
+        ref.read(healthSectionProvider) ??
+        HealthSection.first(ref.read(taskStoreProvider).trackers);
+    _tabs = TabController(
+      length: HealthSection.values.length,
+      initialIndex: section.index,
+      vsync: this,
+    )..addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    ref.read(healthSectionProvider.notifier).show(_section);
+    // The add button comes and goes with the tab.
+    setState(() {});
+  }
+
+  /// Adds a tracker, starting on this tab's kind, and shows the tab the
+  /// new one is in.
+  Future<void> _add() async {
+    final created = await addTracker(context, ref, kind: _section.adds);
+    if (created == null || !mounted) return;
+    _tabs.animateTo(HealthSection.of(created.kind).index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(taskStoreProvider);
+    final now = ref.watch(clockProvider)();
+    final narrow = MediaQuery.sizeOf(context).width < sidebarBreakpoint;
+    // Those in no folder first, then each folder's, in the order the
+    // sidebar shows the folders.
+    final all = [
+      ...store.trackers.where((t) => store.folderById(t.folder) == null),
+      for (final (:folder, depth: _) in folderTree(store.folders))
+        ...store.trackers.where((t) => t.folder == folder.id),
+    ];
+    bool inSection(Tracker tracker, HealthSection section) =>
+        HealthSection.of(tracker.kind) == section;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Health'),
+        bottom: TabBar(
+          controller: _tabs,
+          // Tabs the width of the screen on a phone, of their names beside
+          // the sidebar.
+          isScrollable: !narrow,
+          tabAlignment: narrow ? TabAlignment.fill : TabAlignment.start,
+          tabs: [
+            for (final section in HealthSection.values)
+              Tab(text: section.label),
+          ],
+        ),
+      ),
+      drawer: narrow ? const Drawer(child: Sidebar()) : null,
+      // An empty tab has its own button to add the first.
+      floatingActionButton: all.any((t) => inSection(t, _section))
+          ? FloatingActionButton(
+              tooltip: 'Track something',
+              onPressed: _add,
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          for (final section in HealthSection.values)
+            _SectionList(
+              section: section,
+              shown: [
+                for (final t in all)
+                  if (inSection(t, section)) t,
+              ],
+              now: now,
+              onAdd: _add,
+              // The other tabs' trackers keep their places among these.
+              onReorder: (moved) {
+                final next = moved.iterator;
+                ref.read(taskStoreProvider.notifier).reorderTrackers([
+                  for (final t in all)
+                    if (inSection(t, section))
+                      (next..moveNext()).current.id
+                    else
+                      t.id,
+                ]);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One tab of Health: its trackers as cards, under their folders' names.
+class _SectionList extends ConsumerWidget {
+  const _SectionList({
+    required this.section,
+    required this.shown,
+    required this.now,
+    required this.onAdd,
+    required this.onReorder,
+  });
+
+  final HealthSection section;
+  final List<Tracker> shown;
+  final DateTime now;
+  final VoidCallback onAdd;
+
+  /// Called with [shown] in its new order when a card is dragged.
+  final void Function(List<Tracker> moved) onReorder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(taskStoreProvider);
-    final now = ref.watch(clockProvider)();
-    final narrow = MediaQuery.sizeOf(context).width < sidebarBreakpoint;
     final theme = Theme.of(context);
-    final trackers = store.trackers;
-    // Those in no folder first, then each folder's, in the order the
-    // sidebar shows the folders.
     Folder? folderOf(Tracker tracker) => store.folderById(tracker.folder);
-    final shown = [
-      ...trackers.where((t) => folderOf(t) == null),
-      for (final (:folder, depth: _) in folderTree(store.folders))
-        ...trackers.where((t) => t.folder == folder.id),
-    ];
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Health')),
-      drawer: narrow ? const Drawer(child: Sidebar()) : null,
-      floatingActionButton: trackers.isEmpty
-          ? null
-          : FloatingActionButton(
-              tooltip: 'Track something',
-              onPressed: () => addTracker(context, ref),
-              child: const Icon(Icons.add),
-            ),
-      body: trackers.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Nothing tracked yet.\nAdd a medication or a sensor to '
-                      'log each time you take or replace it, or a food or '
-                      'exercise log.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyLarge!.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => addTracker(context, ref),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Track something'),
-                    ),
-                  ],
+    if (shown.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                section.empty,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge!.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            )
-          : ReorderableListView(
-              // Room for the add button over the last card.
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
-              // Each card has its own handle, so a tap or scroll that starts
-              // on a card never picks it up.
-              buildDefaultDragHandles: false,
-              proxyDecorator: (child, _, _) => child,
-              // The new order is kept as shown. A card stays in its folder,
-              // so one dropped among another folder's cards goes back to
-              // its own, in its new place there.
-              onReorderItem: (from, to) {
-                final ids = [for (final t in shown) t.id];
-                ids.insert(to, ids.removeAt(from));
-                ref.read(taskStoreProvider.notifier).reorderTrackers(ids);
-              },
-              children: [
-                for (final (index, tracker) in shown.indexed)
-                  Align(
-                    key: ValueKey(tracker.id),
-                    alignment: Alignment.topLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 640),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add),
+                label: Text(section.addLabel),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ReorderableListView(
+      // Room for the add button over the last card.
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
+      // Each card has its own handle, so a tap or scroll that starts
+      // on a card never picks it up.
+      buildDefaultDragHandles: false,
+      proxyDecorator: (child, _, _) => child,
+      // The new order is kept as shown. A card stays in its folder,
+      // so one dropped among another folder's cards goes back to
+      // its own, in its new place there.
+      onReorderItem: (from, to) {
+        final moved = [...shown];
+        moved.insert(to, moved.removeAt(from));
+        onReorder(moved);
+      },
+      children: [
+        for (final (index, tracker) in shown.indexed)
+          Align(
+            key: ValueKey(tracker.id),
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The first card of each folder carries its name.
+                  if (folderOf(tracker) case final folder?
+                      when index == 0 ||
+                          folderOf(shown[index - 1])?.id != folder.id)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
+                      child: Row(
                         children: [
-                          // The first card of each folder carries its name.
-                          if (folderOf(tracker) case final folder?
-                              when index == 0 ||
-                                  folderOf(shown[index - 1])?.id != folder.id)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 16, 8, 4),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.folder_outlined,
-                                    size: 16,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    folderPathName(folder, store.folders),
-                                    style: theme.textTheme.titleSmall!.copyWith(
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                          Icon(
+                            Icons.folder_outlined,
+                            size: 16,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            folderPathName(folder, store.folders),
+                            style: theme.textTheme.titleSmall!.copyWith(
+                              color: theme.colorScheme.primary,
                             ),
-                          _TrackerCard(
-                            tracker: tracker,
-                            now: now,
-                            index: index,
-                            movable: shown.length > 1,
                           ),
                         ],
                       ),
                     ),
+                  _TrackerCard(
+                    tracker: tracker,
+                    now: now,
+                    index: index,
+                    movable: shown.length > 1,
                   ),
-              ],
+                ],
+              ),
             ),
+          ),
+      ],
     );
   }
 }

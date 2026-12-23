@@ -648,6 +648,14 @@ strength exercise with its sets, reps and weight.
       the data repo pages, and screenshots (`just screenshots` draws
       `health-logs`, `health-food`, `health-exercise` and the two log
       dialogs)
+- [x] App: Health is split into Meds (medications and sensors), Food and
+      Exercise tabs across the top (asked for 2026-12-22, after 0.7.0). It
+      opens on the first tab with something in it and comes back to the
+      tab a log was opened from; an empty tab offers to add its own kind;
+      dragging a card reorders within its tab and leaves the other tabs'
+      trackers where they were. No change to the files.
+- [ ] Wiki: the Health page and its screenshots for the tabs, with the
+      next release
 
 ## Later
 

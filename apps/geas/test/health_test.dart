@@ -32,6 +32,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// A tracker's name on its card, which a tab may share.
+  Finder card(String name) =>
+      find.descendant(of: find.byType(Card), matching: find.text(name));
+
+  Future<void> openTab(WidgetTester tester, String label) async {
+    await tester.tap(find.widgetWithText(Tab, label));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> sync(WidgetTester tester) async {
     await tester.pump(syncDelay);
     await tester.pumpAndSettle();
@@ -252,7 +261,12 @@ void main() {
       trackerPath('cgm-sensor'): null,
     });
     await openHealth(tester);
-    expect(find.textContaining('Nothing tracked yet.'), findsOneWidget);
+    expect(
+      find.textContaining('No medications or sensors yet.'),
+      findsOneWidget,
+    );
+    // The tab's own button, in place of the floating one.
+    expect(find.byTooltip('Track something'), findsNothing);
     await tester.tap(find.text('Track something'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Vitamin D');
@@ -274,6 +288,113 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Take now'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('tabs', () {
+    Future<void> pushLogs() async {
+      for (final t in [
+        Tracker(id: 'food', name: 'Meals', kind: TrackerKind.food, order: 3),
+        Tracker(id: 'gym', name: 'Gym', kind: TrackerKind.exercise, order: 4),
+      ]) {
+        app.github.push({trackerPath(t.id): utf8.encode(t.encode())});
+      }
+    }
+
+    testWidgets('meds and sensors, food and exercise each have their own', (
+      tester,
+    ) async {
+      await pushLogs();
+      await openHealth(tester);
+      expect(card('Metformin'), findsOneWidget);
+      expect(card('CGM sensor'), findsOneWidget);
+      expect(card('Meals'), findsNothing);
+      expect(card('Gym'), findsNothing);
+
+      await openTab(tester, 'Food');
+      expect(card('Meals'), findsOneWidget);
+      expect(card('Metformin'), findsNothing);
+      expect(card('Gym'), findsNothing);
+
+      await openTab(tester, 'Exercise');
+      expect(card('Gym'), findsOneWidget);
+      expect(card('Meals'), findsNothing);
+    });
+
+    testWidgets('coming back from a log returns to its tab', (tester) async {
+      await pushLogs();
+      await openHealth(tester);
+      await openTab(tester, 'Food');
+      await tester.tap(card('Meals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(card('Meals'), findsOneWidget);
+      expect(card('Metformin'), findsNothing);
+    });
+
+    testWidgets('Health opens on the first tab with something in it', (
+      tester,
+    ) async {
+      await pushLogs();
+      app.github.push({
+        trackerPath('metformin'): null,
+        trackerPath('cgm-sensor'): null,
+      });
+      await openHealth(tester);
+      expect(card('Meals'), findsOneWidget);
+    });
+
+    testWidgets('an empty tab adds its own kind, and the new one shows', (
+      tester,
+    ) async {
+      await openHealth(tester);
+      await openTab(tester, 'Exercise');
+      expect(find.textContaining('No exercise log yet.'), findsOneWidget);
+      await tester.tap(find.text('Add an exercise log'));
+      await tester.pumpAndSettle();
+      // Already an exercise log: nothing to take, weights to choose.
+      expect(find.widgetWithText(TextField, 'Usual dose'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Exercise every'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Gym');
+      await tester.pump();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+      expect(card('Gym'), findsOneWidget);
+      await sync(tester);
+      expect(remote('gym')!.kind, TrackerKind.exercise);
+    });
+
+    testWidgets('reordering one tab leaves the others where they were', (
+      tester,
+    ) async {
+      // A food log between the two on the first tab.
+      final food = Tracker(
+        id: 'food',
+        name: 'Meals',
+        kind: TrackerKind.food,
+        order: 2,
+      );
+      final sensor = remote('cgm-sensor')!.copyWith(order: 3);
+      app.github.push({
+        trackerPath('food'): utf8.encode(food.encode()),
+        trackerPath('cgm-sensor'): utf8.encode(sensor.encode()),
+      });
+      await openHealth(tester);
+      final drag = await tester.startGesture(
+        tester.getCenter(find.byTooltip('Drag to reorder').first),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; i < 11; i++) {
+        await drag.moveBy(const Offset(0, 20));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      await sync(tester);
+      expect(remote('cgm-sensor')!.order, 1);
+      expect(remote('food')!.order, 2);
+      expect(remote('metformin')!.order, 3);
+    });
   });
 
   group('a food log', () {
@@ -364,7 +485,7 @@ void main() {
     testWidgets('its screen: days with totals, what was eaten before, '
         'editing and removing', (tester) async {
       await addFoodLog(tester);
-      await tester.tap(find.text('Food'));
+      await tester.tap(card('Food'));
       await tester.pumpAndSettle();
       expect(find.text('Nothing logged yet'), findsOneWidget);
 
@@ -421,7 +542,7 @@ void main() {
 
     testWidgets('daily targets, and today against them', (tester) async {
       await addFoodLog(tester);
-      await tester.tap(find.text('Food'));
+      await tester.tap(card('Food'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log food'));
       await tester.pumpAndSettle();
@@ -465,7 +586,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.text('Over on carbs today'), findsOneWidget);
-      await tester.tap(find.text('Food'));
+      await tester.tap(card('Food'));
       await tester.pumpAndSettle();
       // The day's heading reads against them too, and is flagged.
       expect(

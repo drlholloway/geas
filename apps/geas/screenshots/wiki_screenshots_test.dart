@@ -153,8 +153,12 @@ void main() {
     }, message: 'logs');
     await pump(tester, app);
     await go(tester, 'Health');
+    await tester.tap(find.widgetWithText(Tab, 'Food'));
+    await tester.pumpAndSettle();
     await shot(tester, 'health-logs');
-    await tester.tap(find.text('Food'));
+    await tester.tap(
+      find.descendant(of: find.byType(Card), matching: find.text('Food')),
+    );
     await tester.pumpAndSettle();
     await shot(tester, 'health-food');
     await tester.tap(find.text('Log food'));
@@ -164,6 +168,8 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(Tab, 'Exercise'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();
@@ -187,7 +193,8 @@ void main() {
     await tester.tap(find.byTooltip('Open navigation menu'));
     await tester.pumpAndSettle();
     await go(tester, 'Health');
-    await tester.drag(find.text('CGM sensor'), const Offset(0, -300));
+    await tester.tap(find.widgetWithText(Tab, 'Exercise'));
+    await tester.pumpAndSettle();
     await shot(tester, 'phone-health-logs');
     await tester.tap(find.text('Gym'));
     await tester.pumpAndSettle();

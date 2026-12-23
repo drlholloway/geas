@@ -5,6 +5,10 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **Health tabs:** Health is split into Meds, Food and Exercise tabs, so
+  medications and sensors, food logs and exercise logs each have their
+  own page. Adding from a tab starts on that tab's kind.
+
 ## 0.7.0 — 2026-12-22
 
 A food log with daily targets and an exercise log in Health, and

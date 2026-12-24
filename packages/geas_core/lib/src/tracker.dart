@@ -18,7 +18,16 @@ enum TrackerKind {
 
   /// Something replaced every several days, such as a CGM sensor: how long
   /// each one lasted matters.
-  sensor('sensor', 'Sensor', 'Replace', 'Replaced');
+  sensor('sensor', 'Sensor', 'Replace', 'Replaced'),
+
+  /// A food log: each entry is something eaten, with its calories, carbs,
+  /// protein and fat. See `food.dart`.
+  food('food', 'Food log', 'Log', 'Logged'),
+
+  /// An exercise log: each entry is an activity and how long it took, or a
+  /// strength exercise with its sets. Its `unit` is what weights are in
+  /// (`lb` or `kg`). See `exercise.dart`.
+  exercise('exercise', 'Exercise log', 'Log', 'Logged');
 
   const TrackerKind(this.yaml, this.label, this.action, this.done);
 
@@ -28,6 +37,11 @@ enum TrackerKind {
 
   /// The verb on the button that logs it, and its past tense.
   final String action, done;
+
+  /// Whether each entry is filled in by hand (what was eaten, or the
+  /// exercise done) instead of being logged with one tap. Such a tracker
+  /// has no usual dose; the text of each entry carries its own numbers.
+  bool get structured => this == food || this == exercise;
 
   /// Reads the file form. A kind this build doesn't know reads as [med];
   /// the file keeps what it says.
@@ -77,6 +91,7 @@ class Tracker {
     this.every,
     this.unit,
     this.dose,
+    this.target,
     this.order = 0,
     this.folder,
     this.body = '',
@@ -128,6 +143,10 @@ class Tracker {
       every: every == null ? null : parseInterval(every),
       unit: unit == null || unit.isEmpty ? null : unit,
       dose: dose,
+      target: switch (optionalString(map, 'target', what)?.trim()) {
+        null || '' => null,
+        final text => text,
+      },
       order: order as int? ?? 0,
       folder: switch (optionalString(map, 'folder', what)?.trim()) {
         null || '' => null,
@@ -155,6 +174,10 @@ class Tracker {
   /// used with a [unit].
   final double? dose;
 
+  /// A food log's daily targets (`target: 2000kcal 250c 120p 70f`), as
+  /// written, or null. Read with `foodTarget` in `food.dart`.
+  final String? target;
+
   /// Trackers sort by [order], then name.
   final int order;
 
@@ -169,7 +192,8 @@ class Tracker {
   final String? frontmatter;
 
   /// Every logged time, oldest first.
-  late final List<TrackerEntry> entries = _parseEntries(body, unit);
+  late final List<TrackerEntry> entries =
+      _parseEntries(body, kind.structured ? null : unit);
 
   /// With [at] logged, to the second, in its place among the others. With
   /// a [unit], the entry carries [amount], or the usual [dose].
@@ -177,7 +201,7 @@ class Tracker {
     final lines = _lines(body)
       ..add(entryLine(
         at,
-        amount: unit == null ? null : amount ?? dose,
+        amount: unit == null || kind.structured ? null : amount ?? dose,
         unit: unit,
         note: note,
       ));
@@ -230,6 +254,7 @@ class Tracker {
           final d when d == d.roundToDouble() => d.toInt(),
           final d => d,
         },
+        'target': target,
         'order': order,
         'folder': folder,
       };
@@ -241,6 +266,7 @@ class Tracker {
         every: every,
         unit: unit,
         dose: dose,
+        target: target,
         order: order,
         folder: folder,
         body: body,
@@ -248,13 +274,14 @@ class Tracker {
       );
 
   /// A copy with the given fields replaced. Pass null for [every], [unit],
-  /// [dose] or [folder] to clear them.
+  /// [dose], [target] or [folder] to clear them.
   Tracker copyWith({
     String? name,
     TrackerKind? kind,
     Object? every = _keep,
     Object? unit = _keep,
     Object? dose = _keep,
+    Object? target = _keep,
     int? order,
     Object? folder = _keep,
   }) =>
@@ -265,6 +292,7 @@ class Tracker {
         every: identical(every, _keep) ? this.every : every as Duration?,
         unit: identical(unit, _keep) ? this.unit : unit as String?,
         dose: identical(dose, _keep) ? this.dose : dose as double?,
+        target: identical(target, _keep) ? this.target : target as String?,
         order: order ?? this.order,
         folder: identical(folder, _keep) ? this.folder : folder as String?,
         body: body,
@@ -281,13 +309,14 @@ class Tracker {
       other.every == every &&
       other.unit == unit &&
       other.dose == dose &&
+      other.target == target &&
       other.order == order &&
       other.folder == folder &&
       other.body == body;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, kind, every, unit, dose, order, folder, body);
+  int get hashCode => Object.hash(
+      id, name, kind, every, unit, dose, target, order, folder, body);
 
   @override
   String toString() => 'Tracker($id, $name)';

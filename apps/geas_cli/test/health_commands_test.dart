@@ -143,4 +143,178 @@ void main() {
     await run(['health', 'rm', 'met']);
     expect(geas.remote('trackers/metformin.md'), isNull);
   });
+
+  test('a food log: what was eaten, its numbers, and each day\'s total',
+      () async {
+    expect(await run(['health', 'add', 'Food log', '--kind', 'food']),
+        contains('Tracking Food log (food-log). Log what you eat with'));
+    expect(
+        await geas(
+            ['health', 'add', 'Meals', '--kind', 'food', '--every', '4h']),
+        isNot(0));
+
+    await run([
+      'log', 'food', 'log', 'Oatmeal', 'with', 'berries', //
+      '--kcal', '300', '--carbs', '54', '--at', '8am',
+    ]);
+    // As it's written in the file, and found by the start of its name.
+    expect(
+      await run(['log', 'food', '350kcal', '25p', 'Salad']),
+      'Logged Salad in Food log at 2026-11-09 12:00; logged 0 min ago, '
+      'today 650 kcal · 54 g carbs · 25 g protein.\n',
+    );
+    await run(
+        ['log', 'food-log', 'Pizza', '--kcal', '900', '--at', 'yesterday 7pm']);
+
+    final log = remote('food-log');
+    expect(log.kind, TrackerKind.food);
+    expect(foodEntries(log).map((e) => e.what),
+        ['Pizza', 'Oatmeal with berries', 'Salad']);
+    expect(log.body, contains('300kcal 54c Oatmeal with berries\n'));
+
+    expect(
+        await run(['health']),
+        contains('Food log  logged 0 min ago, today 650 kcal · 54 g carbs · '
+            '25 g protein, a day this week 775 kcal · 27 g carbs · '
+            '13 g protein'));
+    final shown = await run(['health', 'show', 'food']);
+    expect(shown, contains('Food log (food-log), food log\n'));
+    expect(shown,
+        contains('  Mon 2026-11-09  650 kcal · 54 g carbs · 25 g protein\n'));
+    expect(shown, contains('    12:00  Salad  350 kcal · 25 g protein\n'));
+    expect(shown,
+        contains('    08:00  Oatmeal with berries  300 kcal · 54 g carbs\n'));
+    expect(shown, contains('  Sun 2026-11-08  900 kcal\n'));
+
+    await run(['log', 'food', '--undo']);
+    expect(foodEntries(remote('food-log')).map((e) => e.what),
+        ['Pizza', 'Oatmeal with berries']);
+  });
+
+  test('a food log needs something to log, and others take no food', () async {
+    await run(['health', 'add', 'Food', '--kind', 'food']);
+    await run(['health', 'add', 'Metformin']);
+    expect(await geas(['log', 'food']), isNot(0));
+    expect('${geas.err}', contains('Say what you ate'));
+    expect(await geas(['log', 'food', 'Tea', '--kcal', 'some']), isNot(0));
+    expect(await geas(['log', 'food', 'Tea', '--amount', '2']), isNot(0));
+    expect(await geas(['log', 'metformin', 'Tea']), isNot(0));
+    expect('${geas.err}', contains('isn\'t a food or exercise log'));
+    expect(await geas(['log', 'metformin', '--kcal', '5']), isNot(0));
+  });
+
+  test('an exercise log: activities, sets, and each day\'s total', () async {
+    expect(
+        await run(
+            ['health', 'add', 'Gym', '--kind', 'exercise', '--every', '2d']),
+        contains('Tracking Gym (gym). Log with `geas log gym 30min Walk`'));
+    expect(remote('gym').unit, 'lb');
+    expect(
+        await geas(
+            ['health', 'add', 'Runs', '--kind', 'exercise', '--unit', 'stone']),
+        isNot(0));
+
+    await run(['log', 'gym', 'Squat', '3x5@185', '--at', 'yesterday 6pm']);
+    await run(['log', 'gym', '30min', 'Walk', '--at', '8am']);
+    await run(['log', 'gym', 'Row', '--min', '10', '--at', '9am']);
+    expect(
+      await run(
+          ['log', 'gym', 'squat', '5@135', '3x5@205', '--note', 'felt strong']),
+      'Logged squat in Gym at 2026-11-09 12:00; logged 0 min ago, '
+      'today 40 min · 4 sets · 3750 lb lifted, '
+      'this week 2 days · 40 min · 7 sets · 6525 lb lifted.\n',
+    );
+
+    final log = remote('gym');
+    expect(log.kind, TrackerKind.exercise);
+    expect(log.body, contains(' 30min Walk\n'));
+    expect(log.body, contains(' 10min Row\n'));
+    expect(log.body, contains(' squat 5@135 3x5@205 felt strong\n'));
+
+    final shown = await run(['health', 'show', 'gym']);
+    expect(shown, contains('Gym (gym), exercise log, every 2 days\n'));
+    expect(shown, contains('  Next due 2026-11-11 12:00.\n'));
+    expect(shown,
+        contains('  Mon 2026-11-09  40 min · 4 sets · 3750 lb lifted\n'));
+    expect(
+        shown,
+        contains('    12:00  squat  5 @ 135 lb · 3×5 @ 205 lb  new best  '
+            'felt strong\n'));
+    expect(shown, contains('    08:00  Walk  30 min\n'));
+    expect(shown, contains('  Sun 2026-11-08  3 sets · 2775 lb lifted\n'));
+    expect(shown, contains('    18:00  Squat  3×5 @ 185 lb\n'));
+  });
+
+  test('an exercise log needs a name, and takes no nutrition', () async {
+    await run(['health', 'add', 'Gym', '--kind', 'exercise', '--unit', 'kg']);
+    await run(['health', 'add', 'Food', '--kind', 'food']);
+    expect(remote('gym').unit, 'kg');
+    expect(await geas(['log', 'gym']), isNot(0));
+    expect('${geas.err}', contains('Say what you did'));
+    expect(await geas(['log', 'gym', '3x5@100']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--min', 'long']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--kcal', '100']), isNot(0));
+    expect(await geas(['log', 'gym', 'Walk', '--note', 'sunny']), isNot(0));
+    expect(await geas(['log', 'food', 'Tea', '--min', '5']), isNot(0));
+    expect('${geas.err}', contains('isn\'t an exercise log'));
+  });
+
+  test('a food log\'s daily targets, and days against them', () async {
+    await run(['health', 'add', 'Food', '--kind', 'food']);
+    await run(['health', 'add', 'Metformin']);
+    expect(await run(['health', 'target', 'food']),
+        contains('Food has no daily targets.'));
+    expect(
+      await run(
+          ['health', 'target', 'food', '--kcal', '2000', '--protein', '120']),
+      'Food daily targets: 2000 kcal · 120 g protein.\n',
+    );
+    expect(remote('food').target, '2000kcal 120p');
+    // One at a time; the others stay.
+    expect(await run(['health', 'target', 'food', '--carbs', '250']),
+        'Food daily targets: 2000 kcal · 250 g carbs · 120 g protein.\n');
+
+    expect(
+      await run(['log', 'food', 'Oatmeal', '--kcal', '300', '--carbs', '54']),
+      contains('today 300 of 2000 kcal · 54 of 250 g carbs · '
+          '0 of 120 g protein'),
+    );
+    final shown = await run(['health', 'show', 'food']);
+    expect(
+        shown,
+        contains(
+            '  Daily targets: 2000 kcal · 250 g carbs · 120 g protein.\n'));
+    expect(
+        shown,
+        contains('  Mon 2026-11-09  300 of 2000 kcal · 54 of 250 g carbs · '
+            '0 of 120 g protein\n'));
+
+    // Past calories, carbs or fat is called out; protein isn't.
+    await run(['health', 'target', 'food', '--carbs', '50', '--protein', '10']);
+    expect(
+      await run(['log', 'food', 'Eggs', '--protein', '30']),
+      contains('today 300 of 2000 kcal · 54 of 50 g carbs · '
+          '30 of 10 g protein (over on carbs).'),
+    );
+    expect(await run(['health', 'show', 'food']),
+        contains('30 of 10 g protein (over on carbs)\n'));
+
+    // 0 takes one away.
+    await run([
+      'health',
+      'target',
+      'food',
+      '--kcal',
+      '0',
+      '--carbs',
+      '0',
+      '--protein',
+      '0'
+    ]);
+    expect(remote('food').target, isNull);
+    expect(await geas(['health', 'target', 'food', '--fat', 'low']), isNot(0));
+    expect(
+        await geas(['health', 'target', 'metformin', '--kcal', '5']), isNot(0));
+    expect('${geas.err}', contains('isn\'t a food log'));
+  });
 }

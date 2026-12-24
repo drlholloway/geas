@@ -5,7 +5,51 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **Health tabs:** Health is split into Meds, Food and Exercise tabs, so
+  medications and sensors, food logs and exercise logs each have their
+  own page. Adding from a tab starts on that tab's kind.
+
+## 0.7.0 — 2026-12-22
+
+A food log with daily targets and an exercise log in Health, and
+YunExpress tracking on yuntrack.com.
+
+Update every device before starting a food or exercise log: 0.6.0 shows
+one as a medication, and its Take button adds an empty entry.
+
+### Added
+- **Food log:** a new kind of thing to track in Health. Log what you ate
+  with its calories, carbs, protein and fat, any of which can be left
+  out. Typing something you've logged before offers it with the numbers
+  it had. The card shows today's totals, the average day this week and a
+  bar of calories for each day; the log's own screen lists every day with
+  its total, and tapping an entry changes it. In the CLI,
+  `geas health add Food --kind food`, then
+  `geas log food Oatmeal --kcal 300 --carbs 54`.
+- **Daily food targets:** edit a food log to give it a daily target for
+  calories, carbs, protein or fat, any or all. Today then reads against
+  them ("770 of 2000 kcal"), the log's screen has a bar for each with
+  what's left or how far over, and earlier days read against them too.
+  Going over on calories, carbs or fat is flagged, today and on each
+  earlier day; more protein than planned isn't.
+  In the CLI, `geas health target food --kcal 2000 --protein 120`; 0
+  takes one away.
+
+- **Exercise log:** another new kind of thing to track in Health. Log an
+  activity and how long it took, or a strength exercise with its sets,
+  each with reps and weight in lb or kg. An exercise you've done before
+  starts from the sets it had last time. The card shows today and the
+  week (days active, minutes, sets and weight lifted) with a bar for each
+  day; the log's own screen lists every day with its total and marks a
+  new best when you lift more than ever before. It can be due every so
+  often, with a reminder, like a medication. In the CLI,
+  `geas health add Gym --kind exercise`, then `geas log gym 30min Walk`
+  or `geas log gym Squat 5@135 3x5@225`.
+
 ### Changed
+- **YunExpress tracking:** `YT…` numbers now open on YunExpress's own
+  tracking site, yuntrack.com, in place of GOFO's. Packages already saved
+  pick this up with no change to their files.
 - **License:** Geas is now free software under the GNU Affero General
   Public License, version 3 only (AGPL-3.0-only). Versions up to 0.6.0
   remain under the PolyForm Shield License 1.0.0.

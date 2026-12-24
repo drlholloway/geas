@@ -117,7 +117,9 @@ Notes.
       expect(Carrier.dhl.trackingUrl('1234567890')!.queryParameters,
           containsPair('tracking-id', '1234567890'));
       expect('${Carrier.gofo.trackingUrl('YT2315921266046217')}',
-          'https://www.gofo.com/us/track?searchID=YT2315921266046217');
+          'https://www.yuntrack.com/parcelTracking?id=YT2315921266046217');
+      expect('${Carrier.gofo.trackingUrl('GFUS01029396906368')}',
+          'https://www.gofo.com/us/track?searchID=GFUS01029396906368');
       expect('${Carrier.amazon.trackingUrl('TBA123456789012')}',
           'https://track.amazon.com/tracking/TBA123456789012');
       expect(Carrier.other.trackingUrl('x'), isNull);

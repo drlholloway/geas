@@ -7,6 +7,8 @@ import '../../app/theme.dart';
 import '../../state/store.dart';
 import '../folders/folder_actions.dart';
 import '../tasks/due_label.dart';
+import 'exercise_log.dart';
+import 'food_log.dart';
 import 'health_screen.dart';
 import 'tracker_dialog.dart';
 
@@ -25,6 +27,12 @@ class TrackerScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
     final tracker = store.trackerById(id);
     final back = BackButton(onPressed: () => context.go('/health'));
+    if (tracker?.kind == TrackerKind.exercise) {
+      return ExerciseLogScreen(tracker: tracker!);
+    }
+    if (tracker?.kind == TrackerKind.food) {
+      return FoodLogScreen(tracker: tracker!);
+    }
 
     if (tracker == null) {
       return Scaffold(
@@ -126,44 +134,7 @@ class TrackerScreen extends ConsumerWidget {
       appBar: AppBar(
         leading: back,
         title: Text(tracker.name),
-        actions: [
-          PopupMenuButton<void>(
-            tooltip: 'Options',
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                onTap: () => editTracker(context, ref, tracker),
-                child: const ListTile(
-                  leading: Icon(Icons.edit_outlined),
-                  title: Text('Edit'),
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => moveToFolder(
-                  context,
-                  ref,
-                  current: tracker.folder,
-                  onPicked: (folder) => ref
-                      .read(taskStoreProvider.notifier)
-                      .editTracker(
-                        tracker.id,
-                        (t) => t.copyWith(folder: folder),
-                      ),
-                ),
-                child: const ListTile(
-                  leading: Icon(Icons.drive_file_move_outlined),
-                  title: Text('Move to folder'),
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => _delete(context, ref, tracker),
-                child: const ListTile(
-                  leading: Icon(Icons.delete_outline),
-                  title: Text('Stop tracking'),
-                ),
-              ),
-            ],
-          ),
-        ],
+        actions: trackerActions(context, ref, tracker),
       ),
       body: Align(
         alignment: Alignment.topLeft,
@@ -207,6 +178,48 @@ class TrackerScreen extends ConsumerWidget {
     );
   }
 }
+
+/// The app bar menu for [tracker]: edit it, file it in a folder, or stop
+/// tracking it.
+List<Widget> trackerActions(
+  BuildContext context,
+  WidgetRef ref,
+  Tracker tracker,
+) => [
+  PopupMenuButton<void>(
+    tooltip: 'Options',
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        onTap: () => editTracker(context, ref, tracker),
+        child: const ListTile(
+          leading: Icon(Icons.edit_outlined),
+          title: Text('Edit'),
+        ),
+      ),
+      PopupMenuItem(
+        onTap: () => moveToFolder(
+          context,
+          ref,
+          current: tracker.folder,
+          onPicked: (folder) => ref
+              .read(taskStoreProvider.notifier)
+              .editTracker(tracker.id, (t) => t.copyWith(folder: folder)),
+        ),
+        child: const ListTile(
+          leading: Icon(Icons.drive_file_move_outlined),
+          title: Text('Move to folder'),
+        ),
+      ),
+      PopupMenuItem(
+        onTap: () => _delete(context, ref, tracker),
+        child: const ListTile(
+          leading: Icon(Icons.delete_outline),
+          title: Text('Stop tracking'),
+        ),
+      ),
+    ],
+  ),
+];
 
 /// Asks how much, then logs that now in place of the usual dose.
 Future<void> _logAmount(

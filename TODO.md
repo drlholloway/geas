@@ -146,6 +146,52 @@ the entry's amount. Seconds
 and the offset may be left out when writing one by hand. Lines that aren't
 entries are kept as notes.
 
+A food log is a tracker with `kind: food` (2026-12-22). Each entry is
+something eaten: its numbers as the first words, then what it was.
+
+```markdown
+---
+id: food
+name: Food
+kind: food
+target: 2000kcal 250c 120p 70f # optional: daily targets
+order: 3
+---
+- 2026-12-22T08:02:11-06:00 300kcal 54c 10p 5f Oatmeal with berries
+- 2026-12-22T12:30:00-06:00 350kcal 25p Salad
+- 2026-12-22T15:00:00-06:00 Coffee
+```
+
+`kcal` (or `cal`) is calories, and `c`, `p` and `f` are grams of carbs,
+protein and fat. Each is optional, they come in any order, and only the
+words before the name count. A food log has no `every`, `unit` or `dose`.
+`target` holds daily targets, written the same way; each is optional, and
+a bare number is calories.
+Builds from before 0.7.0 read an unknown kind as a medication and keep the
+file as it is.
+
+An exercise log is a tracker with `kind: exercise` (2026-12-22). Each
+entry is one activity or one strength exercise:
+
+```markdown
+---
+id: gym
+name: Gym
+kind: exercise
+every: 2d                      # optional, as for a medication
+unit: lb                       # what weights are in: lb (the default) or kg
+order: 4
+---
+- 2026-12-22T07:00:00-06:00 30min Walk
+- 2026-12-22T18:00:00-06:00 Squat 5@135 3x5@225 felt strong
+- 2026-12-22T18:20:00-06:00 Pull-up 3x8
+```
+
+A first word like `30min` is how long it took. The name runs up to the
+first set. A set is `reps@weight`, or `sets x reps` with or without a
+weight (`5@135`, `3x5@225`, `3x8`); a bare number is part of the name.
+Anything after the sets is a note.
+
 ## Merge and sync
 
 Each device keeps `base/` (the data as of the last successful sync, plus that
@@ -363,6 +409,8 @@ Orders and packages:
       `1Z…`, FedEx, DHL) and a tracking-page URL for each carrier.
       International postal numbers such as `LA…CN` go to USPS, and
       YunExpress `YT…` numbers to GOFO, which delivers them (2026-11-17).
+      `YT…` numbers link to yuntrack.com; the carrier stays `gofo` so
+      older versions can still read the files (2026-12-22).
       Amazon's `TBA…` numbers open on track.amazon.com (2026-11-20)
 - [x] Core: queries for open orders grouped by status, and arriving today
       or this week by `eta`
@@ -413,6 +461,8 @@ Orders and packages:
 - [x] Tag `v0.5.0`: folders, Amazon tracking numbers
 - [x] Tag `v0.6.0`: hand-sorted lists, nested folders, desktop sync
       while closed, reminder time and dismissals
+- [x] Tag `v0.7.0`: food log with daily targets, exercise log,
+      YunExpress tracking on yuntrack.com
 
 ## Phase 7: Health tracking (2026-11-15)
 
@@ -555,7 +605,63 @@ how often.
       `geas-reminder` timer), and each start shows what came due since the
       last; not yet tried on a real Linux desktop
 
+## Phase 10: Food and exercise logs (2026-12-22)
+
+Decided 2026-12-22: both are kinds of Health tracker, so they sync, merge
+and file into folders like the others. A food entry carries calories,
+carbs, protein and fat; an exercise entry an activity and minutes, or a
+strength exercise with its sets, reps and weight.
+
+- [x] Core: `TrackerKind.food`, and `food.dart`: `Nutrition`, `FoodEntry`
+      read from and written to an entry's text, `foodDays` with each
+      day's total, `dailyNutrition`, `FoodStats` (today, and the average
+      over the days logged this week) and `knownFoods`
+- [x] App: a food log's card shows today's totals and a bar of calories
+      per day; Log asks what was eaten and its numbers, offering what's
+      been logged before with the numbers it had. Its screen lists each
+      day with its total; tap an entry to change it. Food logs stay off
+      the Android Health widget, which can only tap
+- [x] CLI: `geas health add <name> --kind food`, `geas log <log> <what>
+      [--kcal] [--carbs] [--protein] [--fat]` (or the numbers as written
+      in the file), and `geas health show` a day at a time
+- [x] Core: `TrackerKind.exercise`, and `exercise.dart`: `ExerciseEntry`
+      and `ExerciseSet` read from and written to an entry's text,
+      `exerciseDays` with each day's minutes, sets and weight moved,
+      `dailyMinutes`, `ExerciseStats` (today and the week),
+      `knownExercises` and `personalBests`
+- [x] App: an exercise log's card shows today and the week, with a bar
+      of minutes per day (or of exercises, if no minutes were logged).
+      Log asks for the exercise, minutes and sets, each set its reps and
+      weight; an exercise done before starts from its last sets. Its
+      screen lists each day with its total and marks a new best. Editing
+      it sets how often it's due and whether weights are in lb or kg
+- [x] CLI: `geas health add <name> --kind exercise [--unit kg]`,
+      `geas log <log> 30min Walk`, `geas log <log> Squat 3x5@225`, and
+      `geas health show` a day at a time
+- [x] Food log daily targets (2026-12-22): an optional `target` key, set
+      when editing the log or with `geas health target <log> --kcal ...`.
+      Today is shown against them, with a bar and what's left for each
+      on the log's screen, and so is each earlier day's total. Going
+      over calories, carbs or fat is flagged in the warning color, today
+      and on each earlier day; going over protein isn't
+- [x] Wiki: food and exercise on the Health page, the command line and
+      the data repo pages, and screenshots (`just screenshots` draws
+      `health-logs`, `health-food`, `health-exercise` and the two log
+      dialogs)
+- [x] App: Health is split into Meds (medications and sensors), Food and
+      Exercise tabs across the top (asked for 2026-12-22, after 0.7.0). It
+      opens on the first tab with something in it and comes back to the
+      tab a log was opened from; an empty tab offers to add its own kind;
+      dragging a card reorders within its tab and leaves the other tabs'
+      trackers where they were. No change to the files.
+- [ ] Wiki: the Health page and its screenshots for the tabs, with the
+      next release
+
 ## Later
+
+- Exercise log: distance for runs and rides, a chart of one exercise's
+  weight over time, and saved routines to start a workout from
+- Food log: looking foods up in a nutrition database or by barcode
 
 - GitLab, and self-hosted servers for both (asked for 2026-11-23). The
   data repo can live on any of four: github.com, a GitHub Enterprise

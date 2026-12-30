@@ -103,6 +103,11 @@ Notes.
       expect(Carrier.detect('GFUS01029396906368'), Carrier.gofo);
       expect(Carrier.detect('TBA123456789012'), Carrier.amazon);
       expect(Carrier.detect('tbc 1234 5678 9012'), Carrier.amazon);
+      expect(Carrier.detect('C11031500001879'), Carrier.ontrac);
+      expect(Carrier.detect('d1001 1354 4537 07'), Carrier.ontrac);
+      expect(Carrier.detect('1LS717793482164'), Carrier.ontrac);
+      expect(Carrier.detect('LX21234567'), Carrier.ontrac);
+      expect(Carrier.detect('C1103150000187'), Carrier.other);
       expect(Carrier.detect('TBA12345'), Carrier.other);
       expect(Carrier.detect('YT123'), Carrier.other);
       expect(Carrier.detect('ABC'), Carrier.other);
@@ -122,6 +127,8 @@ Notes.
           'https://www.gofo.com/us/track?searchID=GFUS01029396906368');
       expect('${Carrier.amazon.trackingUrl('TBA123456789012')}',
           'https://track.amazon.com/tracking/TBA123456789012');
+      expect('${Carrier.ontrac.trackingUrl('C11031500001879')}',
+          'https://www.ontrac.com/tracking/?number=C11031500001879');
       expect(Carrier.other.trackingUrl('x'), isNull);
     });
 

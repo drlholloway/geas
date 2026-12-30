@@ -116,7 +116,8 @@ class TrackCommand extends GeasCommand {
   TrackCommand(super.context) {
     argParser
       ..addOption('carrier',
-          help: 'usps, ups, fedex, dhl, gofo, amazon or other (default: from '
+          help:
+              'usps, ups, fedex, dhl, gofo, amazon, ontrac or other (default: from '
               'the number).')
       ..addOption('eta', help: 'When it\'s expected: today, fri, 2026-11-14.')
       ..addOption('status',

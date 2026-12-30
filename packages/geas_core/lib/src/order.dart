@@ -71,6 +71,9 @@ enum Carrier {
 
   /// Amazon's own delivery service, whose numbers start `TBA`.
   amazon('Amazon'),
+
+  /// OnTrac, which LaserShip is now part of: both track on ontrac.com.
+  ontrac('OnTrac'),
   other('Other');
 
   const Carrier(this.label);
@@ -103,6 +106,13 @@ enum Carrier {
         RegExp(r'^(GFUS|CIUS)\d{11,15}$').hasMatch(t)) {
       return gofo;
     }
+    // OnTrac's own numbers are C or D and fourteen digits. LaserShip's
+    // start 1LS, or are L, a letter, a digit from 1 to 3 and seven more.
+    if (RegExp(r'^[CD]\d{14}$').hasMatch(t) ||
+        RegExp(r'^1LS[0-9A-Z]{12,}$').hasMatch(t) ||
+        RegExp(r'^L[AIEHNX][1-3]\d{7}$').hasMatch(t)) {
+      return ontrac;
+    }
     if (RegExp(r'^(JJD|JD)\d{10,}$').hasMatch(t) ||
         RegExp(r'^\d{10}$').hasMatch(t)) {
       return dhl;
@@ -129,6 +139,7 @@ enum Carrier {
         ),
       gofo => Uri.https('www.gofo.com', '/us/track', {'searchID': t}),
       amazon => Uri.https('track.amazon.com', '/tracking/$t'),
+      ontrac => Uri.https('www.ontrac.com', '/tracking/', {'number': t}),
       other => null,
     };
   }

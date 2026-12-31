@@ -31,7 +31,7 @@ void main() {
     await app.seed();
     await app.pump(tester);
     final task = Task.create(title: 'From the phone', now: now);
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
     await tester.pump(const Duration(minutes: 29));
     await tester.pumpAndSettle();
     expect(find.text('From the phone'), findsNothing);
@@ -67,7 +67,7 @@ void main() {
 
     // Off: nothing is pulled until asked.
     final task = Task.create(title: 'From the phone', now: now);
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
     await tester.pump(const Duration(hours: 5));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Inbox'));
@@ -80,7 +80,7 @@ void main() {
     await app.seed();
     await app.pump(tester);
     final task = Task.create(title: 'From the phone', now: now);
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
 
     await tester.tap(find.byTooltip('Sync now'));
     await tester.pumpAndSettle();
@@ -121,8 +121,8 @@ void main() {
   });
 }
 
-class _Rejecting implements GitHubClient {
+class _Rejecting implements RemoteRepo {
   @override
   Object? noSuchMethod(Invocation invocation) =>
-      Future<Never>.error(const GitHubException(401, 'Bad credentials'));
+      Future<Never>.error(const RemoteException(401, 'Bad credentials'));
 }

@@ -357,11 +357,11 @@ void main() {
   });
 
   test('two devices logging at once sync without a conflict', () async {
-    final github = FakeGitHubClient(repo: const RepoRef('drl', 'geas-data'));
+    final github = FakeRemote(repo: const RepoRef('drl', 'geas-data'));
     await initDataRepo(github);
     final one = MemoryStore(), two = MemoryStore();
     Syncer syncer(MemoryStore store, String device) =>
-        Syncer(github: github, store: store, device: device);
+        Syncer(remote: github, store: store, device: device);
 
     final first = await Workspace.load(one.working);
     await first.saveTracker(met.log(_at(14, 8)));

@@ -153,7 +153,7 @@ void main() {
 
   /// This device's copy, synced, as it is after the app has run.
   Future<void> syncDevice() => Syncer(
-    github: app.github,
+    remote: app.github,
     store: app.local,
     device: app.hostname,
     clock: () => now,

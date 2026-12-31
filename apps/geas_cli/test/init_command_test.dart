@@ -28,7 +28,7 @@ void main() {
   });
 
   test('init pulls the tasks already there', () async {
-    geas.github.push({repoConfigPath: utf8.encode(initialRepoConfig)});
+    geas.github.commit({repoConfigPath: utf8.encode(initialRepoConfig)});
     geas.pushTask('01AAAAAAAAAAAAAAAAAAAAAAAA', 'From the phone');
 
     expect(await geas(['init', 'drl/geas-data']), 0);
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('init reports a newer data format', () async {
-    geas.github.push({repoConfigPath: utf8.encode('format: 9\n')});
+    geas.github.commit({repoConfigPath: utf8.encode('format: 9\n')});
     expect(await geas(['init', 'drl/geas-data']), 1);
     expect(geas.err.toString(), contains('format 9'));
   });

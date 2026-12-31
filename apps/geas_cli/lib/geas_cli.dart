@@ -73,7 +73,7 @@ Future<int> runGeas(List<String> args, GeasContext context) async {
     fail('$e');
   } on UnsupportedFormatException catch (e) {
     fail('$e');
-  } on GitHubException catch (e) {
+  } on RemoteException catch (e) {
     fail(describeError(e));
   } on FormatException catch (e) {
     fail(e.message);

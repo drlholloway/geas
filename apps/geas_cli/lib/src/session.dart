@@ -67,7 +67,7 @@ class Session {
   /// given, otherwise [this.token].
   Future<SyncResult> sync({String? token}) async {
     final syncer = Syncer(
-      github: context.connect(config.repo, token ?? await this.token()),
+      remote: context.connect(config.repo, token ?? await this.token()),
       store: store,
       device: config.device,
       clock: context.clock,
@@ -138,7 +138,7 @@ class Session {
 /// [e] as a sentence for the user.
 String describeError(Object e) => switch (e) {
       _ when isNetworkError(e) => 'Couldn\'t reach GitHub.',
-      GitHubException(:final statusCode, :final message) =>
+      RemoteException(:final statusCode, :final message) =>
         'GitHub said: $message.${_hint(statusCode)}',
       _ => '$e',
     };

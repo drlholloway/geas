@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:path/path.dart' as p;
 
-import '../github/git_hash.dart';
-import '../github/github_client.dart';
+import '../remote/git_hash.dart';
+import '../remote/remote_repo.dart';
 import '../init.dart';
 import '../repo_config.dart';
 import '../store/file_area.dart';
@@ -62,17 +62,17 @@ class SyncResult {
   bool get pushed => added + updated + moved + removed > 0;
 }
 
-/// Syncs one device's [store] with the data repo behind [github].
+/// Syncs one device's [store] with the data repo behind [remote].
 class Syncer {
   Syncer({
-    required this.github,
+    required this.remote,
     required this.store,
     required this.device,
     DateTime Function()? clock,
     this.maxAttempts = 4,
   }) : _clock = clock ?? DateTime.now;
 
-  final GitHubClient github;
+  final RemoteRepo remote;
   final SyncStore store;
 
   /// Names this device in commit messages.
@@ -95,52 +95,61 @@ class Syncer {
   }
 
   Future<SyncResult> _attempt() async {
-    final head = await github.branchHead();
-    if (head == null) throw NotInitializedException(github.repo);
+    final head = await remote.branchHead();
+    if (head == null) throw NotInitializedException(remote.repo);
     final baseCommit = await store.readBaseCommit();
     final base = await store.base.readAll();
     final working = await store.working.readAll();
-    final remoteTree = await github.commitTree(head);
 
     // The remote files, downloading only blobs that differ from base.
     var pulled = 0;
-    final Map<String, List<int>> remote;
+    final Map<String, List<int>> theirs;
     if (head == baseCommit) {
-      remote = base;
+      theirs = base;
     } else {
-      final shas = await github.readTree(remoteTree);
-      remote = {};
+      final shas = await remote.readTree(head);
+      theirs = {};
       for (final MapEntry(key: path, value: sha) in shas.entries) {
         final known = base[path];
         if (known != null && gitBlobSha(known) == sha) {
-          remote[path] = known;
+          theirs[path] = known;
         } else {
-          remote[path] = await github.readBlob(sha);
+          theirs[path] = await remote.readBlob(sha);
           pulled++;
         }
       }
       pulled += base.keys.where((path) => !shas.containsKey(path)).length;
     }
-    _checkConfig(remote);
+    _checkConfig(theirs);
 
     final now = _clock();
     final merge =
-        mergeTrees(base: base, local: working, remote: remote, now: now);
-    final changes = _diff(remote, merge.files);
+        mergeTrees(base: base, local: working, remote: theirs, now: now);
+    final changes = _diff(theirs, merge.files);
 
     var commit = head;
-    final counts = _count(remote, changes);
+    final counts = _count(theirs, changes);
     if (changes.isNotEmpty) {
-      final blobs = <String, String?>{};
-      for (final MapEntry(key: path, value: content) in changes.entries) {
-        blobs[path] = content == null ? null : await github.createBlob(content);
-      }
-      commit = await github.createCommit(
+      final put = {
+        for (final MapEntry(key: path, value: content) in changes.entries)
+          if (content != null) path: content,
+      };
+      commit = await remote.push(
+        head: head,
         message: _message(counts),
-        tree: await github.createTree(remoteTree, blobs),
-        parents: [head],
+        added: {
+          for (final MapEntry(key: path, value: content) in put.entries)
+            if (!theirs.containsKey(path)) path: content,
+        },
+        updated: {
+          for (final MapEntry(key: path, value: content) in put.entries)
+            if (theirs.containsKey(path)) path: content,
+        },
+        removed: {
+          for (final MapEntry(key: path, value: content) in changes.entries)
+            if (content == null) path,
+        },
       );
-      await github.updateBranch(commit);
     }
 
     await _persist(
@@ -161,9 +170,9 @@ class Syncer {
     );
   }
 
-  void _checkConfig(Map<String, List<int>> remote) {
-    final config = remote[repoConfigPath];
-    if (config == null) throw NotInitializedException(github.repo);
+  void _checkConfig(Map<String, List<int>> theirs) {
+    final config = theirs[repoConfigPath];
+    if (config == null) throw NotInitializedException(remote.repo);
     final format = RepoConfig.parse(utf8.decode(config)).format;
     if (format > currentFormat) throw UnsupportedFormatException(format);
   }

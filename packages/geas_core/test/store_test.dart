@@ -79,12 +79,12 @@ void main() {
     });
 
     test('syncs end to end on disk', () async {
-      final github = FakeGitHubClient();
+      final github = FakeRemote();
       await initDataRepo(github);
       final store = DirectoryStore(tmp.path);
       final now = DateTime.utc(2026, 11, 9);
       final syncer =
-          Syncer(github: github, store: store, device: 'mac', clock: () => now);
+          Syncer(remote: github, store: store, device: 'mac', clock: () => now);
 
       await syncer.sync();
       final ws = await Workspace.load(store.working);

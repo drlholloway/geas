@@ -238,7 +238,7 @@ Future<void> completeFromWidget(
       // Waits out a background sync that's running.
       await withSyncLock(
         Syncer(
-          github: env.connect(config.repo, token),
+          remote: env.connect(config.repo, token),
           store: store,
           device: config.device,
           clock: clock,
@@ -312,7 +312,7 @@ Future<void> logFromWidget(
     try {
       await withSyncLock(
         Syncer(
-          github: env.connect(config.repo, token),
+          remote: env.connect(config.repo, token),
           store: store,
           device: config.device,
           clock: clock,

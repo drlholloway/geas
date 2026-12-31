@@ -3,12 +3,20 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import 'git_hash.dart';
-import 'github_client.dart';
+import 'remote_repo.dart';
 
-/// In-memory [GitHubClient] for tests: blobs, trees, commits and one branch
-/// that only moves forward, like GitHub. Starts as an empty repository.
-class FakeGitHubClient implements GitHubClient {
-  FakeGitHubClient({this.repo = const RepoRef('owner', 'geas-data')});
+/// In-memory [RemoteRepo] for tests: blobs, trees, commits and one branch
+/// that only moves forward. Starts as an empty repository.
+class FakeRemote implements RemoteRepo {
+  FakeRemote({
+    this.repo = const RepoRef('owner', 'geas-data'),
+    this.checksFiles = false,
+  });
+
+  /// How a push is refused. False, as on GitHub: if anything at all was
+  /// pushed since its head. True, as on GitLab: only if a file it changes
+  /// was, and otherwise it lands on top of whatever is there.
+  final bool checksFiles;
 
   @override
   final RepoRef repo;
@@ -22,9 +30,9 @@ class FakeGitHubClient implements GitHubClient {
   String? _head;
   var _serial = 0;
 
-  /// Runs at the start of each [updateBranch], so a test can push from
+  /// Runs as each [push] reaches the branch, so a test can push from
   /// "another device" between a sync's read and its write.
-  Future<void> Function()? beforeUpdateBranch;
+  Future<void> Function()? beforePush;
 
   /// How many blobs have been downloaded.
   int blobReads = 0;
@@ -50,8 +58,8 @@ class FakeGitHubClient implements GitHubClient {
   }
 
   /// Commits [changes] straight onto the branch (null deletes a file), as a
-  /// hand edit on GitHub or another device would.
-  void push(Map<String, List<int>?> changes, {String message = 'push'}) {
+  /// hand edit on the host or another device would.
+  void commit(Map<String, List<int>?> changes, {String message = 'push'}) {
     final tree = Map.of(_headTree);
     changes.forEach((path, content) {
       if (content == null) {
@@ -82,10 +90,9 @@ class FakeGitHubClient implements GitHubClient {
     required String message,
   }) async {
     if (_headTree.containsKey(path)) {
-      throw const GitHubException(
-          422, 'Invalid request. "sha" wasn\'t supplied.');
+      throw const FileExistsException('A file with this name already exists');
     }
-    push({path: content}, message: message);
+    commit({path: content}, message: message);
   }
 
   /// What [checkAccess] reports; set [access] to null for a repo the token
@@ -94,82 +101,66 @@ class FakeGitHubClient implements GitHubClient {
 
   @override
   Future<RepoAccess> checkAccess() async =>
-      access ?? (throw GitHubException(404, 'Repository $repo not found.'));
+      access ?? (throw RemoteException(404, 'Repository $repo not found.'));
 
   @override
   Future<String?> branchHead() async => _head;
 
   @override
-  Future<String> commitTree(String commitSha) async => _commit(commitSha).tree;
-
-  @override
-  Future<Map<String, String>> readTree(String treeSha) async {
-    final tree = _trees[treeSha];
-    if (tree == null) throw GitHubException(404, 'No tree $treeSha');
-    return Map.of(tree);
-  }
+  Future<Map<String, String>> readTree(String commit) async =>
+      Map.of(_trees[_commit(commit).tree]!);
 
   @override
   Future<List<int>> readBlob(String sha) async {
     final blob = _blobs[sha];
-    if (blob == null) throw GitHubException(404, 'No blob $sha');
+    if (blob == null) throw RemoteException(404, 'No blob $sha');
     blobReads++;
     return List.of(blob);
   }
 
   @override
-  Future<String> createBlob(List<int> content) async => _storeBlob(content);
-
-  @override
-  Future<String> createTree(
-      String baseTree, Map<String, String?> changes) async {
-    final tree = Map.of(await readTree(baseTree));
-    changes.forEach((path, sha) {
-      if (sha == null) {
-        tree.remove(path);
-      } else if (!_blobs.containsKey(sha)) {
-        throw GitHubException(422, 'No blob $sha');
-      } else {
-        tree[path] = sha;
-      }
-    });
-    return _storeTree(tree);
-  }
-
-  @override
-  Future<String> createCommit({
+  Future<String> push({
+    required String head,
     required String message,
-    required String tree,
-    required List<String> parents,
+    Map<String, List<int>> added = const {},
+    Map<String, List<int>> updated = const {},
+    Set<String> removed = const {},
   }) async {
-    if (!_trees.containsKey(tree)) throw GitHubException(422, 'No tree $tree');
-    parents.forEach(_commit);
-    return _storeCommit(message, tree, parents);
-  }
-
-  @override
-  Future<void> updateBranch(String commitSha) async {
-    await beforeUpdateBranch?.call();
-    _commit(commitSha);
-    final head = _head;
-    if (head != null && !_isAncestor(head, commitSha)) {
+    final was = _trees[_commit(head).tree]!;
+    await beforePush?.call();
+    final tip = _head!;
+    final now = _headTree;
+    if (checksFiles) {
+      // Each file must be as it was at [head]: still missing, or unchanged.
+      for (final path in added.keys) {
+        if (now.containsKey(path)) {
+          throw const NotFastForwardException(
+              'A file with this name already exists');
+        }
+      }
+      for (final path in [...updated.keys, ...removed]) {
+        if (now[path] != was[path]) {
+          throw NotFastForwardException(
+              'The file has changed since you started editing it: $path');
+        }
+      }
+    } else if (tip != head) {
       throw const NotFastForwardException('Update is not a fast forward');
     }
-    _head = commitSha;
+    final tree = Map.of(now);
+    for (final MapEntry(key: path, value: content)
+        in {...added, ...updated}.entries) {
+      tree[path] = _storeBlob(content);
+    }
+    for (final path in removed) {
+      tree.remove(path);
+    }
+    _head = _storeCommit(message, _storeTree(tree), [tip]);
+    return tip == head ? _head! : head;
   }
 
   _Commit _commit(String sha) =>
-      _commits[sha] ?? (throw GitHubException(404, 'No commit $sha'));
-
-  bool _isAncestor(String ancestor, String sha) {
-    final pending = [sha];
-    while (pending.isNotEmpty) {
-      final next = pending.removeLast();
-      if (next == ancestor) return true;
-      pending.addAll(_commits[next]!.parents);
-    }
-    return false;
-  }
+      _commits[sha] ?? (throw RemoteException(404, 'No commit $sha'));
 
   String _storeBlob(List<int> content) {
     final sha = gitBlobSha(content);

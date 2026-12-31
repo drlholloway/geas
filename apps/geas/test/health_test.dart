@@ -256,7 +256,7 @@ void main() {
   });
 
   testWidgets('with nothing tracked, a button adds the first', (tester) async {
-    app.github.push({
+    app.github.commit({
       trackerPath('metformin'): null,
       trackerPath('cgm-sensor'): null,
     });
@@ -296,7 +296,7 @@ void main() {
         Tracker(id: 'food', name: 'Meals', kind: TrackerKind.food, order: 3),
         Tracker(id: 'gym', name: 'Gym', kind: TrackerKind.exercise, order: 4),
       ]) {
-        app.github.push({trackerPath(t.id): utf8.encode(t.encode())});
+        app.github.commit({trackerPath(t.id): utf8.encode(t.encode())});
       }
     }
 
@@ -336,7 +336,7 @@ void main() {
       tester,
     ) async {
       await pushLogs();
-      app.github.push({
+      app.github.commit({
         trackerPath('metformin'): null,
         trackerPath('cgm-sensor'): null,
       });
@@ -375,7 +375,7 @@ void main() {
         order: 2,
       );
       final sensor = remote('cgm-sensor')!.copyWith(order: 3);
-      app.github.push({
+      app.github.commit({
         trackerPath('food'): utf8.encode(food.encode()),
         trackerPath('cgm-sensor'): utf8.encode(sensor.encode()),
       });

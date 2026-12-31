@@ -13,7 +13,7 @@ Future<RepoAccess> checkToken(
     return await checkTokenAccess(context.connect(repo, token));
   } on TokenProblem catch (e) {
     throw CliException(e.message);
-  } on GitHubException catch (e) {
+  } on RemoteException catch (e) {
     throw CliException(describeError(e));
   }
 }

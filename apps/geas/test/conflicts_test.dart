@@ -34,7 +34,7 @@ void main() {
       title: 'Write to the luthier',
       updated: now.subtract(const Duration(hours: 1)),
     );
-    app.github.push({path: utf8.encode(other.encode())});
+    app.github.commit({path: utf8.encode(other.encode())});
     await tester.tap(find.byTooltip('Sync now'));
     await tester.pumpAndSettle();
   }

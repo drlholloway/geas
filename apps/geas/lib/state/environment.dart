@@ -227,7 +227,7 @@ class AppEnvironment {
       openStore: (repo) =>
           DirectoryStore(p.join(dir, 'data', repo.owner, repo.name)),
       connect: (repo, token) =>
-          HttpGitHubClient(repo, token: token, httpClient: client),
+          GitHubRemote(repo, token: token, httpClient: client),
       openUrl: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
       hostname: host.isEmpty || host == 'localhost'
           ? Platform.operatingSystem
@@ -262,7 +262,7 @@ class AppEnvironment {
   /// The local copy of a data repo.
   final SyncStore Function(RepoRef repo) openStore;
 
-  final GitHubClient Function(RepoRef repo, String token) connect;
+  final RemoteRepo Function(RepoRef repo, String token) connect;
 
   /// Opens [url] in the browser; false if it couldn't.
   final Future<bool> Function(Uri url) openUrl;

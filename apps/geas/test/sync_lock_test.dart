@@ -80,7 +80,7 @@ void main() {
       final github = _WatchedGitHub();
       await initDataRepo(github);
       final task = Task.create(title: 'Reply to the luthier', now: now);
-      github.push({taskPath(task, now): utf8.encode(task.encode())});
+      github.commit({taskPath(task, now): utf8.encode(task.encode())});
       final env = AppEnvironment(
         config: app.config,
         tokens: app.tokens,
@@ -113,7 +113,7 @@ void main() {
 }
 
 /// Notes, at the start of each sync, whether the sync lock is held.
-class _WatchedGitHub extends FakeGitHubClient {
+class _WatchedGitHub extends FakeRemote {
   _WatchedGitHub() : super(repo: repo);
 
   final lockHeld = <bool>[];

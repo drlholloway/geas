@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 void main() {
   test('writes geas.yaml into an empty repo', () async {
-    final github = FakeGitHubClient();
+    final github = FakeRemote();
 
     expect(await initDataRepo(github), InitOutcome.created);
     expect(utf8.decode(github.files[repoConfigPath]!), 'format: 1\n');
@@ -14,7 +14,7 @@ void main() {
   });
 
   test('the written file parses as the current format', () async {
-    final github = FakeGitHubClient();
+    final github = FakeRemote();
     await initDataRepo(github);
 
     final config = RepoConfig.parse(utf8.decode(github.files[repoConfigPath]!));
@@ -22,14 +22,15 @@ void main() {
   });
 
   test('uses the given commit message', () async {
-    final github = FakeGitHubClient();
+    final github = FakeRemote();
     await initDataRepo(github, message: 'geas init (laptop)');
     expect(github.commits, ['geas init (laptop)']);
   });
 
   test('leaves an initialized repo alone', () async {
-    final github = FakeGitHubClient();
-    github.push({repoConfigPath: utf8.encode('format: 1\nnote: hand edit\n')});
+    final github = FakeRemote();
+    github
+        .commit({repoConfigPath: utf8.encode('format: 1\nnote: hand edit\n')});
 
     expect(await initDataRepo(github), InitOutcome.alreadyInitialized);
     expect(
@@ -40,23 +41,23 @@ void main() {
   });
 
   test('running twice writes once', () async {
-    final github = FakeGitHubClient();
+    final github = FakeRemote();
     await initDataRepo(github);
     expect(await initDataRepo(github), InitOutcome.alreadyInitialized);
     expect(github.commits, hasLength(1));
   });
 
   test('adds geas.yaml to a repo that has other files', () async {
-    final github = FakeGitHubClient();
-    github.push({'README.md': utf8.encode('# My tasks\n')});
+    final github = FakeRemote();
+    github.commit({'README.md': utf8.encode('# My tasks\n')});
 
     expect(await initDataRepo(github), InitOutcome.created);
     expect(github.files.keys, containsAll(['README.md', repoConfigPath]));
   });
 
   test('refuses a repo from a newer format', () async {
-    final github = FakeGitHubClient();
-    github.push({repoConfigPath: utf8.encode('format: 2\n')});
+    final github = FakeRemote();
+    github.commit({repoConfigPath: utf8.encode('format: 2\n')});
 
     await expectLater(
       initDataRepo(github),
@@ -66,8 +67,8 @@ void main() {
   });
 
   test('refuses a geas.yaml it cannot parse', () async {
-    final github = FakeGitHubClient();
-    github.push({repoConfigPath: utf8.encode('just some text\n')});
+    final github = FakeRemote();
+    github.commit({repoConfigPath: utf8.encode('just some text\n')});
 
     await expectLater(initDataRepo(github), throwsFormatException);
   });
@@ -86,13 +87,13 @@ void main() {
     await expectLater(
       initDataRepo(github),
       throwsA(
-          isA<GitHubException>().having((e) => e.statusCode, 'status', 422)),
+          isA<RemoteException>().having((e) => e.statusCode, 'status', 422)),
     );
   });
 }
 
 /// Another device writes geas.yaml between our read and our write.
-class _RacingClient extends FakeGitHubClient {
+class _RacingClient extends FakeRemote {
   @override
   Future<void> createFile(
     String path,
@@ -109,13 +110,13 @@ class _RacingClient extends FakeGitHubClient {
 }
 
 /// Rejects every write as invalid, without anything being there.
-class _RejectingClient extends FakeGitHubClient {
+class _RejectingClient extends FakeRemote {
   @override
   Future<void> createFile(
     String path,
     List<int> content, {
     required String message,
   }) async {
-    throw const GitHubException(422, 'Validation Failed');
+    throw const RemoteException(422, 'Validation Failed');
   }
 }

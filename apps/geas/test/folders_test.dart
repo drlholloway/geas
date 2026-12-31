@@ -77,7 +77,7 @@ void main() {
   testWidgets('a folder can be made while moving, and holds filters too', (
     tester,
   ) async {
-    app.github.push({
+    app.github.commit({
       filterPath('errands'): utf8.encode(
         newFilter('Errands', '#errands', const []).encode(),
       ),
@@ -240,7 +240,7 @@ void main() {
   });
 
   testWidgets('a folder closed last time starts closed', (tester) async {
-    app.github.push({
+    app.github.commit({
       folderPath('builds'): utf8.encode(newFolder('Builds', const []).encode()),
       'lists/pedals.yaml': utf8.encode(
         const TaskList(
@@ -266,7 +266,7 @@ void main() {
   testWidgets('something filed in a folder that\'s gone shows as loose', (
     tester,
   ) async {
-    app.github.push({
+    app.github.commit({
       'lists/pedals.yaml': utf8.encode(
         const TaskList(
           id: 'pedals',

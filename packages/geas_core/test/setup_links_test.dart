@@ -4,14 +4,14 @@ import 'package:test/test.dart';
 
 const _repo = RepoRef('drl', 'geas-data');
 
-class _RejectingClient extends FakeGitHubClient {
+class _RejectingClient extends FakeRemote {
   _RejectingClient(this.statusCode) : super(repo: _repo);
 
   final int statusCode;
 
   @override
   Future<RepoAccess> checkAccess() async =>
-      throw GitHubException(statusCode, 'nope');
+      throw RemoteException(statusCode, 'nope');
 }
 
 void main() {
@@ -38,7 +38,7 @@ void main() {
 
   group('checkTokenAccess', () {
     test('passes a token that can push', () async {
-      final access = await checkTokenAccess(FakeGitHubClient(repo: _repo));
+      final access = await checkTokenAccess(FakeRemote(repo: _repo));
       expect(access.canWrite, isTrue);
     });
 
@@ -48,13 +48,13 @@ void main() {
         );
 
     test('advises on a read-only token', () {
-      final client = FakeGitHubClient(repo: _repo)
+      final client = FakeRemote(repo: _repo)
         ..access = const RepoAccess(canWrite: false);
       expect(checkTokenAccess(client), problem('"Read and write"'));
     });
 
     test('advises on a token that can\'t see the repo', () {
-      final client = FakeGitHubClient(repo: _repo)..access = null;
+      final client = FakeRemote(repo: _repo)..access = null;
       expect(checkTokenAccess(client), problem('"Only select repositories"'));
     });
 
@@ -65,7 +65,7 @@ void main() {
     test('passes other errors through', () {
       expect(
         checkTokenAccess(_RejectingClient(500)),
-        throwsA(isA<GitHubException>()),
+        throwsA(isA<RemoteException>()),
       );
     });
   });

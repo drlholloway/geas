@@ -109,7 +109,7 @@ void main() {
       now: now,
       due: Due.date(LocalDate.of(now).addDays(1)),
     );
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
     await backgroundSync(app.environment, clock: () => now);
     expect(reminders.titles, contains('From the phone'));
 
@@ -189,7 +189,7 @@ void main() {
       final renew = reminders.standing.last.first;
       expect(renew.title, 'Renew car registration');
 
-      app.github.push({
+      app.github.commit({
         dismissedPath: utf8.encode(
           const Dismissals().dismiss(renew.key, renew.at, now: now).encode(),
         ),

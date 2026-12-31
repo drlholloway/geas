@@ -19,7 +19,7 @@ void main() {
   /// Adds a task to the remote, as another device would.
   void pushTask(String title, Priority priority) {
     final task = Task.create(title: title, now: now, priority: priority);
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
   }
 
   test('pulls other devices\' changes and redraws the widget', () async {

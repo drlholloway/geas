@@ -109,7 +109,9 @@ void main() {
 
   testWidgets('warn_days in geas.yaml sets how soon', (tester) async {
     await app.seed();
-    app.github.push({repoConfigPath: utf8.encode('format: 1\nwarn_days: 0\n')});
+    app.github.commit({
+      repoConfigPath: utf8.encode('format: 1\nwarn_days: 0\n'),
+    });
     await app.pump(tester);
     expect(
       tester.widget<Text>(find.text('Draft the Geas sync design')).style,

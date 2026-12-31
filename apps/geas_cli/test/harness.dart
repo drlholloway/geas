@@ -16,7 +16,7 @@ class Harness {
       Harness(await Directory.systemTemp.createTemp('geas-cli-test-'));
 
   final Directory root;
-  final github = FakeGitHubClient(repo: repo);
+  final github = FakeRemote(repo: repo);
   final tokens = MemoryTokenStore();
 
   /// What the prompt returns; null means no terminal.
@@ -24,7 +24,7 @@ class Harness {
   String? envToken;
 
   /// Replaces [github] for every connection when set.
-  GitHubClient? client;
+  RemoteRepo? client;
 
   /// The tokens each connection was opened with.
   final connections = <String>[];
@@ -120,7 +120,7 @@ class Harness {
       .singleWhere((t) => t.title == title);
 
   /// Pushes a task from "another device".
-  void pushTask(String id, String title, {String extra = ''}) => github.push({
+  void pushTask(String id, String title, {String extra = ''}) => github.commit({
         'tasks/$id.md': utf8.encode('---\n'
             'id: $id\n'
             'title: $title\n'
@@ -133,8 +133,8 @@ class Harness {
   Future<void> dispose() => root.delete(recursive: true);
 }
 
-/// A [GitHubClient] that can't reach the network.
-class UnreachableGitHub implements GitHubClient {
+/// A [RemoteRepo] that can't reach the network.
+class UnreachableGitHub implements RemoteRepo {
   @override
   Object? noSuchMethod(Invocation invocation) =>
       Future<Never>.error(const SocketException('Network is unreachable'));

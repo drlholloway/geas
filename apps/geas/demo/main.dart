@@ -31,16 +31,16 @@ Future<void> main() async {
   }
 
   final now = DateTime.now();
-  final github = FakeGitHubClient(repo: _repo);
+  final github = FakeRemote(repo: _repo);
   await initDataRepo(github);
   // The fake GitHub forgets everything when the app stops, so start it
   // from this device's copy if there is one, else from the samples.
   final copy = await real.openStore(_repo).working.readAll();
   if (copy.keys.any((path) => path.startsWith('tasks/'))) {
-    github.push(copy, message: 'this device');
+    github.commit(copy, message: 'this device');
   } else {
     final sample = sampleStore(now);
-    github.push({
+    github.commit({
       for (final list in sample.lists)
         if (list.id != inboxId)
           'lists/${list.id}.yaml': utf8.encode(list.encode()),

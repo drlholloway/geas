@@ -660,6 +660,38 @@ strength exercise with its sets, reps and weight.
 - [x] Wiki: the Health page and its screenshots for the tabs, and OnTrac
       on the orders page (0.8.0)
 
+## Phase 11: Local only, and GitLab (2026-12-31)
+
+Asked for 2026-12-31: Geas with no remote at all, and the data repo on
+gitlab.com or a self-hosted GitLab. The plan under GitLab in **Later**
+still holds, with what was open there now settled:
+
+- **Refusing a lost race on GitLab.** GitLab has no blob, tree and ref
+  calls, only one commit call that takes a list of file actions. Each
+  `update` and `delete` action carries `last_commit_id`, set to the head
+  the device merged against; GitLab refuses the commit (400) if that file
+  changed on the branch since. A `create` is refused if the file is
+  there. So GitLab checks the files being changed, not the whole branch,
+  which is all sync needs: merges are per file.
+- **What that changes in sync.** A commit can land on top of another
+  device's commit to other files. The device then doesn't have those
+  files, so the push reports the head it merged against, not the new
+  commit, as what the device matches, and the next sync fetches the
+  rest.
+
+- [x] Core: `RemoteRepo` in place of `GitHubClient`: the files at a
+      commit, and `push` for "these changes on top of that head", which
+      GitHub does with blobs, a tree, a commit and an unforced ref update.
+      `FakeRemote` can refuse a push either way (`checksFiles`), and the
+      sync tests cover both
+- [ ] Local only: a device with no remote and no token
+- [ ] Core: `GitLabRemote`, and the host (kind and address) beside the
+      repo in each device's config
+- [ ] Setup in the app and the CLI: choose GitHub, GitLab or this device
+      only; a self-hosted GitLab's address; GitLab's token form and expiry
+- [ ] Try sync against a real GitLab project
+- [ ] Wiki and README
+
 ## Later
 
 - Exercise log: distance for runs and rides, a chart of one exercise's
@@ -672,7 +704,7 @@ strength exercise with its sets, reps and weight.
   - Setup asks which host, and for a self-hosted one its address. The
     config keeps the kind (`github` | `gitlab`) and the base URL beside
     the repo; devices already set up read as github.com.
-  - GitHub Enterprise Server is the smaller half: `HttpGitHubClient`
+  - GitHub Enterprise Server is the smaller half: `GitHubRemote`
     already takes an `apiBase` (`https://<host>/api/v3` there), and
     `newRepoUrl` and `newTokenUrl` need the host. Older servers have no
     fine-grained tokens, so setup has to accept a classic one and say

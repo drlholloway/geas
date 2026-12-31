@@ -45,6 +45,9 @@ class TestApp {
   final onDevice = MemoryStore();
   final openedUrls = <Uri>[];
 
+  /// The repo each connection was opened for.
+  final connectedRepos = <RepoRef>[];
+
   /// The client for a token other than [goodToken]; by default one that
   /// can't see the repo.
   late RemoteRepo Function(String token) otherToken = (_) =>
@@ -66,11 +69,14 @@ class TestApp {
     config: config,
     tokens: tokens,
     openStore: (repo) => repo.isLocal ? onDevice : local,
-    connect: (_, token) => offline
-        ? UnreachableGitHub()
-        : token == goodToken
-        ? github
-        : otherToken(token),
+    connect: (repo, token) {
+      connectedRepos.add(repo);
+      return offline
+          ? UnreachableGitHub()
+          : token == goodToken
+          ? github
+          : otherToken(token);
+    },
     openUrl: (url) async {
       openedUrls.add(url);
       return true;

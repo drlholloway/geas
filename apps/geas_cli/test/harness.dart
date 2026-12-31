@@ -26,8 +26,9 @@ class Harness {
   /// Replaces [github] for every connection when set.
   RemoteRepo? client;
 
-  /// The tokens each connection was opened with.
+  /// The tokens each connection was opened with, and the repos.
   final connections = <String>[];
+  final connectedRepos = <RepoRef>[];
 
   /// Runs on each connection, before it's returned.
   void Function(String token)? onConnect;
@@ -67,6 +68,7 @@ class Harness {
       GeasContext(
         connect: (r, token) {
           connections.add(token);
+          connectedRepos.add(r);
           onConnect?.call(token);
           return client ?? github;
         },

@@ -16,8 +16,9 @@ class SetupCommand extends GeasCommand {
 
   @override
   final description = 'Walk through everything Geas needs: a private data '
-      'repo, a token that can reach only that repo, and this device. Run it '
-      'again to replace an expiring token or to set up another device.';
+      'repo on GitHub or GitLab, a token for it, and this device; or none '
+      'of that, to keep tasks on this device only. Run it again to replace '
+      'an expiring token or to set up another device.';
 
   @override
   String get invocation => 'geas setup';
@@ -27,16 +28,20 @@ class SetupCommand extends GeasCommand {
     if (rest.isNotEmpty) usageException('setup takes no arguments.');
     final saved = await CliConfig.load(context.configDir);
     final savedRepo = saved == null || saved.repo.isLocal ? null : saved.repo;
-    out.writeln('Geas keeps your tasks in a private GitHub repo, and each '
-        'device syncs\nwith its own token that can reach only that repo. Or '
-        'it keeps them on\nthis device only, with no account and nothing '
-        'to sync.\n');
-    final where = _choose('Keep tasks on github, or local to this device',
-        const ['github', 'local'], 'github');
+    out.writeln('Geas keeps your tasks in a private repo on GitHub or '
+        'GitLab, and each\ndevice syncs with its own token. Or it keeps '
+        'them on this device only,\nwith no account and nothing to sync.\n');
+    final where = _choose(
+        'Keep tasks on github, gitlab, or local to this device',
+        const ['github', 'gitlab', 'local'],
+        savedRepo?.host.kind.name ?? 'github');
     if (where == 'local') {
       await useLocal(context, device: saved?.device ?? context.hostname);
       return 0;
     }
+    final gitlab = where == 'gitlab';
+    // What was saved only stands for the host it was saved for.
+    final before = savedRepo?.host.kind.name == where ? savedRepo : null;
     out.writeln();
 
     out.writeln('Step 1 of 3: this device');
@@ -44,13 +49,25 @@ class SetupCommand extends GeasCommand {
         _ask('Name for this device', saved?.device ?? context.hostname);
 
     out.writeln('\nStep 2 of 3: the data repo');
-    final ghLogin = await _ghLogin();
-    final owner =
-        _ask('GitHub account that owns it', savedRepo?.owner ?? ghLogin);
-    final repoName = _ask('Repo name', savedRepo?.name ?? 'geas-data');
+    final Host host;
+    final String? ghLogin;
+    if (gitlab) {
+      ghLogin = null;
+      host = _server(before?.host.domain ?? 'gitlab.com');
+    } else {
+      ghLogin = await _ghLogin();
+      host = Host.github;
+    }
+    final owner = _ask(
+        gitlab
+            ? 'GitLab user or group that owns it'
+            : 'GitHub account that owns it',
+        before?.owner ?? ghLogin);
+    final repoName = _ask(
+        gitlab ? 'Project name' : 'Repo name', before?.name ?? 'geas-data');
     final RepoRef repo;
     try {
-      repo = RepoRef.parse('$owner/$repoName');
+      repo = RepoRef.parse('$owner/$repoName', host: host);
     } on FormatException catch (e) {
       throw CliException(e.message);
     }
@@ -62,10 +79,21 @@ class SetupCommand extends GeasCommand {
         repo: repo, token: token, device: device, store: isNew);
     if (isNew && saved?.repo == repo && saved?.tokenExpires != null) {
       out.writeln('Delete this device\'s old token at '
-          'https://github.com/settings/personal-access-tokens once you\'re '
-          'done with it.');
+          '${tokensUrl(repo.host)} once you\'re done with it.');
     }
     return 0;
+  }
+
+  /// Asks for a GitLab server's address until it's one, offering
+  /// [fallback].
+  Host _server(String fallback) {
+    while (true) {
+      try {
+        return Host.parse('gitlab', _ask('GitLab server', fallback));
+      } on FormatException catch (e) {
+        out.writeln(e.message);
+      }
+    }
   }
 
   /// Asks for [label], offering [fallback] for an empty answer.
@@ -84,7 +112,7 @@ class SetupCommand extends GeasCommand {
     while (true) {
       final answer = _ask(label, fallback).toLowerCase();
       if (choices.contains(answer)) return answer;
-      out.writeln('Answer ${choices.join(' or ')}.');
+      out.writeln('Answer one of: ${choices.join(', ')}.');
     }
   }
 
@@ -139,9 +167,8 @@ class SetupCommand extends GeasCommand {
       }
     }
 
-    out.writeln('Create the repo on GitHub. The form is filled in: check it '
-        'says Private,\nthen click "Create repository". If it already '
-        'exists, skip this.');
+    out.writeln('Create it on ${repo.host.kind.label}. ${newRepoAdvice(repo)} '
+        'If it already exists, skip this.');
     await _open(newRepoUrl(repo));
     if (context.ask('Press Enter when $repo exists. ') == null) {
       throw const CliException(_needsTerminal);
@@ -164,12 +191,10 @@ class SetupCommand extends GeasCommand {
       }
     }
 
-    out.writeln('GitHub will open a token form with the name, a one-year '
-        'expiry and the\npermission (Contents: read and write) filled in. '
-        'GitHub can\'t pre-select\nthe repo, so:\n'
-        '  1. Under "Repository access", choose "Only select repositories" '
-        'and pick $repo.\n'
-        '  2. Click "Generate token" and copy it.');
+    out.writeln(tokenFormIntro(repo.host));
+    for (final (index, step) in tokenFormSteps(repo).indexed) {
+      out.writeln('  ${index + 1}. $step');
+    }
     await _open(newTokenUrl(repo, device, LocalDate.of(context.clock())));
     while (true) {
       final token = context.promptToken()?.trim();
@@ -178,7 +203,7 @@ class SetupCommand extends GeasCommand {
         throw const CliException(
             'No token entered. Run `geas setup` again when you have one.');
       }
-      if (token.startsWith('ghp_')) {
+      if (repo.host.kind == HostKind.github && token.startsWith('ghp_')) {
         warn('That\'s a classic token, which can reach every repo you can. '
             'A fine-grained token limited to $repo is safer.');
         if (!context.confirm('Use it anyway?')) continue;
@@ -188,7 +213,8 @@ class SetupCommand extends GeasCommand {
         return (token, true);
       } on CliException catch (e) {
         warn(e.message);
-        out.writeln('Fix it on GitHub and paste the token again, or press '
+        out.writeln(
+            'Fix it on ${repo.host.kind.label} and paste the token again, or press '
             'Enter to stop.');
       }
     }

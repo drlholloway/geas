@@ -148,17 +148,23 @@ final syncProvider = NotifierProvider<SyncController, SyncStatus>(
 );
 
 /// [e], from syncing with [repo], as a sentence.
-String describeSyncError(Object e, RepoRef repo) => switch (e) {
-  _ when isNetworkError(e) =>
-    'Couldn\'t reach GitHub. Changes are saved here and go out with the '
-        'next sync.',
-  RemoteException(statusCode: 401) =>
-    'GitHub rejected the token. It may have expired.',
-  RemoteException(statusCode: 403) =>
-    'The token can\'t write to $repo. It needs Contents read and write.',
-  RemoteException(statusCode: 404) => 'The token can\'t see $repo.',
-  RemoteException(:final message) => 'GitHub said: $message.',
-  SyncRetriesExhaustedException() =>
-    'Other devices kept syncing at the same moment. Try again.',
-  _ => '$e',
-};
+String describeSyncError(Object e, RepoRef repo) {
+  final host = repo.host.kind;
+  return switch (e) {
+    _ when isNetworkError(e) =>
+      'Couldn\'t reach ${host.label}. Changes are saved here and go out '
+          'with the next sync.',
+    RemoteException(statusCode: 401) =>
+      '${host.label} rejected the token. It may have expired.',
+    RemoteException(statusCode: 403) when host == HostKind.gitlab =>
+      'The token can\'t write to $repo. It needs the api scope, and a role '
+          'that can push to the branch.',
+    RemoteException(statusCode: 403) =>
+      'The token can\'t write to $repo. It needs Contents read and write.',
+    RemoteException(statusCode: 404) => 'The token can\'t see $repo.',
+    RemoteException(:final message) => '${host.label} said: $message.',
+    SyncRetriesExhaustedException() =>
+      'Other devices kept syncing at the same moment. Try again.',
+    _ => '$e',
+  };
+}

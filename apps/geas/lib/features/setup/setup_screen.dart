@@ -10,7 +10,7 @@ import '../../state/store.dart';
 import '../../state/sync.dart';
 
 /// The same three steps as `geas setup`: name this device, make or pick the
-/// private data repo, and make a token that can reach only that repo.
+/// private data repo on GitHub or GitLab, and make a token for it.
 ///
 /// The first run also offers to skip all that and keep everything on this
 /// device. With [replaceToken], only the token step, for the repo already
@@ -34,7 +34,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   late final TextEditingController _device;
   late final TextEditingController _owner;
   late final TextEditingController _name;
+  late final TextEditingController _server;
   final _token = TextEditingController();
+
+  /// Where the repo is: GitHub, or GitLab at [_server].
+  var _kind = HostKind.github;
   var _busy = false;
   String? _error;
 
@@ -51,23 +55,42 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     final repo = config == null || config.repo.isLocal ? null : config.repo;
     _owner = TextEditingController(text: repo?.owner ?? '');
     _name = TextEditingController(text: repo?.name ?? 'geas-data');
-    for (final c in [_device, _owner, _name, _token]) {
+    _kind = repo?.host.kind ?? HostKind.github;
+    _server = TextEditingController(
+      text: repo?.host.kind == HostKind.gitlab ? repo!.host.domain : '',
+    );
+    for (final c in [_device, _owner, _name, _server, _token]) {
       c.addListener(() => setState(() {}));
     }
   }
 
   @override
   void dispose() {
-    for (final c in [_device, _owner, _name, _token]) {
+    for (final c in [_device, _owner, _name, _server, _token]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  /// The host as chosen so far, or null if the server's address won't do.
+  Host? get _host {
+    if (_kind != HostKind.gitlab) return Host.github;
+    try {
+      return Host.parse('gitlab', _server.text);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// The repo as typed so far, or null if it isn't a valid name yet.
   RepoRef? get _repo {
+    final host = _host;
+    if (host == null) return null;
     try {
-      return RepoRef.parse('${_owner.text.trim()}/${_name.text.trim()}');
+      return RepoRef.parse(
+        '${_owner.text.trim()}/${_name.text.trim()}',
+        host: host,
+      );
     } on FormatException {
       return null;
     }
@@ -96,10 +119,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       if (widget.replaceToken) {
         unawaited(ref.read(syncProvider.notifier).sync());
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Token replaced. Delete the old one on GitHub under Settings, '
-              'Developer settings, Personal access tokens.',
+              repo.host.kind == HostKind.gitlab
+                  ? 'Token replaced. Revoke the old one on GitLab under '
+                        'Preferences, Access tokens.'
+                  : 'Token replaced. Delete the old one on GitHub under '
+                        'Settings, Developer settings, Personal access '
+                        'tokens.',
             ),
           ),
         );
@@ -116,7 +143,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     } on Exception catch (e) {
       _fail(
         isNetworkError(e)
-            ? 'Couldn\'t reach GitHub. Check the connection and try again.'
+            ? 'Couldn\'t reach ${repo.host.kind.label}. Check the '
+                  'connection${repo.host.address == null ? '' : ' and the server\'s address'} '
+                  'and try again.'
             : describeSyncError(e, repo),
       );
     }
@@ -149,6 +178,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         !_busy && repo != null && _deviceName.isNotEmpty && token.isNotEmpty;
     final today = LocalDate.of(ref.watch(clockProvider)());
     final replace = widget.replaceToken;
+    final gitlab = _kind == HostKind.gitlab;
+    final site = _kind.label;
 
     final steps = <Widget>[
       if (!replace) ...[
@@ -170,10 +201,42 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           number: 2,
           title: 'The data repo',
           children: [
-            const Text(
-              'A private GitHub repo holds your tasks. Already have one? '
-              'Fill in its name and go on to step 3.',
+            SegmentedButton<HostKind>(
+              segments: const [
+                ButtonSegment(value: HostKind.github, label: Text('GitHub')),
+                ButtonSegment(value: HostKind.gitlab, label: Text('GitLab')),
+              ],
+              selected: {_kind},
+              showSelectedIcon: false,
+              onSelectionChanged: _busy
+                  ? null
+                  : (chosen) => setState(() => _kind = chosen.single),
             ),
+            const SizedBox(height: 12),
+            Text(
+              'A private $site ${gitlab ? 'project' : 'repo'} holds your '
+              'tasks. Already have one? Fill in its name and go on to '
+              'step 3.',
+            ),
+            if (gitlab) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _server,
+                enabled: !_busy,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: 'Server',
+                  hintText: 'gitlab.com',
+                  helperText:
+                      'Leave empty for gitlab.com, or give your own '
+                      'server\'s address.',
+                  errorText: _host == null
+                      ? 'That isn\'t a server address.'
+                      : null,
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,8 +246,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     controller: _owner,
                     enabled: !_busy,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'GitHub account',
+                    decoration: InputDecoration(
+                      labelText: gitlab
+                          ? 'GitLab user or group'
+                          : 'GitHub account',
                     ),
                   ),
                 ),
@@ -197,7 +262,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     controller: _name,
                     enabled: !_busy,
                     autocorrect: false,
-                    decoration: const InputDecoration(labelText: 'Repo'),
+                    decoration: InputDecoration(
+                      labelText: gitlab ? 'Project' : 'Repo',
+                    ),
                   ),
                 ),
               ],
@@ -208,14 +275,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                   ? null
                   : () => _open(newRepoUrl(repo)),
               icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('Create it on GitHub'),
+              label: Text('Create it on $site'),
             ),
             const SizedBox(height: 4),
-            Text(
-              'The form is filled in. Check it says Private, then click '
-              '"Create repository".',
-              style: theme.textTheme.bodySmall,
-            ),
+            if (repo != null)
+              Text(newRepoAdvice(repo), style: theme.textTheme.bodySmall),
           ],
         ),
       ],
@@ -223,19 +287,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         number: replace ? null : 3,
         title: replace ? 'A new token for $repo' : 'A token for this device',
         children: [
-          const Text(
-            'Each device has its own token that can reach only the data '
-            'repo. GitHub\'s form comes filled in with the name, a one-year '
-            'expiry and the permission (Contents: read and write). GitHub '
-            'can\'t pick the repo for you, so:',
+          Text(
+            'Each device has its own token. '
+            '${tokenFormIntro(repo?.host ?? Host(_kind))}',
           ),
           const SizedBox(height: 8),
-          _Numbered(
-            1,
-            'Under "Repository access", choose "Only select repositories" '
-            'and pick ${repo ?? 'the repo'}.',
-          ),
-          const _Numbered(2, 'Click "Generate token" and copy it.'),
+          for (final (index, step) in tokenFormSteps(
+            repo ?? RepoRef('the', 'repo', host: Host(_kind)),
+          ).indexed)
+            _Numbered(index + 1, step),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: repo == null || _deviceName.isEmpty || _busy
@@ -254,7 +314,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             decoration: const InputDecoration(labelText: 'Paste the token'),
             onSubmitted: (_) => ready ? _connect() : null,
           ),
-          if (token.startsWith('ghp_')) ...[
+          if (!gitlab && token.startsWith('ghp_')) ...[
             const SizedBox(height: 8),
             Text(
               'That\'s a classic token, which can reach every repo you can. '
@@ -286,9 +346,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 children: [
                   if (widget.fromLocal)
                     const Text(
-                      'A private GitHub repo will hold your tasks, and each '
-                      'device syncs with its own token that can reach only '
-                      'that repo. What\'s on this device goes into it.',
+                      'A private repo on GitHub or GitLab will hold your '
+                      'tasks, and each device syncs with its own token. '
+                      'What\'s on this device goes into it.',
                     )
                   else if (!replace) ...[
                     Text(
@@ -299,9 +359,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Geas keeps your tasks in a private GitHub repo, and '
-                      'each device syncs with its own token that can reach '
-                      'only that repo.',
+                      'Geas keeps your tasks in a private repo on GitHub or '
+                      'GitLab, and each device syncs with its own token.',
                     ),
                   ],
                   ...steps,

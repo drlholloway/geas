@@ -14,7 +14,7 @@ Future<RepoAccess> checkToken(
   } on TokenProblem catch (e) {
     throw CliException(e.message);
   } on RemoteException catch (e) {
-    throw CliException(describeError(e));
+    throw CliException(describeError(e, repo));
   }
 }
 

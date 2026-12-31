@@ -5,6 +5,13 @@ GitHub Release notes.
 
 ## Unreleased
 
+Update every device together: 0.7.0 and earlier can't read a task that
+has an OnTrac package.
+
+- **OnTrac tracking numbers:** numbers that are `C` or `D` and fourteen
+  digits, and LaserShip's `1LS…` and `LX…` numbers, are recognized as
+  OnTrac and open on ontrac.com. Or pick it with `--carrier ontrac`.
+
 - **Health tabs:** Health is split into Meds, Food and Exercise tabs, so
   medications and sensors, food logs and exercise logs each have their
   own page. Adding from a tab starts on that tab's kind.

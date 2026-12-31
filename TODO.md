@@ -115,7 +115,7 @@ order:
                                # delivered | problem | returned
   packages:
     - carrier: usps            # usps | ups | fedex | dhl | gofo |
-                               # amazon | other
+                               # amazon | ontrac | other
       tracking: 9400111899223397846185
       eta: 2026-11-14
       status: in-transit       # optional, per package
@@ -411,7 +411,9 @@ Orders and packages:
       YunExpress `YT…` numbers to GOFO, which delivers them (2026-11-17).
       `YT…` numbers link to yuntrack.com; the carrier stays `gofo` so
       older versions can still read the files (2026-12-22).
-      Amazon's `TBA…` numbers open on track.amazon.com (2026-11-20)
+      Amazon's `TBA…` numbers open on track.amazon.com (2026-11-20).
+      OnTrac's `C…` and `D…` numbers and LaserShip's `1LS…` and `LX…`
+      ones open on ontrac.com (2026-12-30)
 - [x] Core: queries for open orders grouped by status, and arriving today
       or this week by `eta`
 - [x] App: an Orders view in the sidebar grouped into Ordered, Shipped, Out

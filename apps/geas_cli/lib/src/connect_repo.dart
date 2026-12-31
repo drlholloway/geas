@@ -46,6 +46,15 @@ Future<void> connectRepo(
     }
   }
   final saved = await CliConfig.load(context.configDir);
+  if (saved != null && saved.repo.isLocal) {
+    final moved = await moveLocalData(
+      DirectoryStore(Session.storeRoot(context.dataDir, RepoRef.local)).working,
+      DirectoryStore(Session.storeRoot(context.dataDir, repo)).working,
+    );
+    if (moved > 0) {
+      out.writeln('Moved what was on this device into its copy of $repo.');
+    }
+  }
   await CliConfig(
     repo: repo,
     device: device,
@@ -68,4 +77,12 @@ Future<void> connectRepo(
         'The token expires ${formatDate(LocalDate.of(expires.toLocal()))}'
         '. Geas will remind you two weeks before; `geas setup` replaces it.');
   }
+}
+
+/// Makes this device keep its tasks to itself: no repo, no token, no sync.
+Future<void> useLocal(GeasContext context, {required String device}) async {
+  await CliConfig(repo: RepoRef.local, device: device).save(context.configDir);
+  context.out.writeln('Tasks are kept on this device only, in '
+      '${Session.storeRoot(context.dataDir, RepoRef.local)}. Nothing syncs; '
+      '`geas setup` connects a repo later, and what\'s here goes with it.');
 }

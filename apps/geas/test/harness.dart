@@ -40,6 +40,9 @@ class TestApp {
   final tokens = MemoryTokenStore();
   final config = MemoryConfigStore();
   final local = MemoryStore();
+
+  /// What a device that doesn't sync keeps.
+  final onDevice = MemoryStore();
   final openedUrls = <Uri>[];
 
   /// The client for a token other than [goodToken]; by default one that
@@ -62,7 +65,7 @@ class TestApp {
   AppEnvironment get environment => AppEnvironment(
     config: config,
     tokens: tokens,
-    openStore: (_) => local,
+    openStore: (repo) => repo.isLocal ? onDevice : local,
     connect: (_, token) => offline
         ? UnreachableGitHub()
         : token == goodToken

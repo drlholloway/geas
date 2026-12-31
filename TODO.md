@@ -684,9 +684,18 @@ still holds, with what was open there now settled:
       GitHub does with blobs, a tree, a commit and an unforced ref update.
       `FakeRemote` can refuse a push either way (`checksFiles`), and the
       sync tests cover both
-- [ ] Local only: a device with no remote and no token
-- [ ] Core: `GitLabRemote`, and the host (kind and address) beside the
-      repo in each device's config
+- [x] Local only: a device with no remote and no token. Its config says
+      `host: local` and has no `repo`; its files are in `_local` beside
+      the repos' copies. The app's setup offers **Use this device only**
+      and the CLI `geas init --local` (or `local` at `geas setup`'s first
+      question). Nothing syncs, `geas sync` says so, and Settings offers
+      to connect a repo. Connecting moves the device's files into its
+      copy of the repo (`moveLocalData`), so the first sync sends them;
+      a file the repo also has goes in as this device's edit and merges
+- [x] Core: `Host` (github, gitlab or local, with a self-hosted server's
+      address) on `RepoRef`. A github.com repo's token key and store path
+      are what they were; other hosts put their name in front
+- [ ] Core: `GitLabRemote`
 - [ ] Setup in the app and the CLI: choose GitHub, GitLab or this device
       only; a self-hosted GitLab's address; GitLab's token form and expiry
 - [ ] Try sync against a real GitLab project

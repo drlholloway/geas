@@ -33,6 +33,7 @@ class SettingsScreen extends ConsumerWidget {
     if (config == null) return const Scaffold();
 
     final env = ref.read(environmentProvider);
+    final local = config.repo.isLocal;
     final expires = config.tokenExpires;
     final warning = tokenExpiryWarning(config, now);
     final syncLine = switch (status) {
@@ -58,83 +59,95 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          heading('Sync'),
-          ListTile(
-            leading: const Icon(Icons.folder_outlined),
-            title: const Text('Data repo'),
-            subtitle: Text('${config.repo}'),
-            trailing: const Icon(Icons.open_in_new, size: 18),
-            onTap: () => env.openUrl(
-              Uri.https(
-                'github.com',
-                '/${config.repo.owner}/${config.repo.name}',
+          if (local) ...[
+            heading('Data'),
+            ListTile(
+              leading: const Icon(Icons.smartphone),
+              title: const Text('On this device only'),
+              subtitle: const Text(
+                'Nothing syncs. Connect a repo to keep a copy there and '
+                'share it with your other devices; what\'s here goes with '
+                'it.',
+              ),
+              trailing: FilledButton.tonal(
+                onPressed: () => context.push('/settings/connect'),
+                child: const Text('Connect'),
               ),
             ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.devices_outlined),
-            title: const Text('This device'),
-            subtitle: Text(config.device),
-          ),
-          ListTile(
-            leading: Icon(
-              status.error == null
-                  ? Icons.cloud_done_outlined
-                  : Icons.sync_problem,
-            ),
-            title: const Text('Last sync'),
-            subtitle: Text(syncLine),
-            trailing: TextButton(
-              onPressed: status.syncing
-                  ? null
-                  : () => ref.read(syncProvider.notifier).sync(),
-              child: const Text('Sync now'),
-            ),
-          ),
-          if (conflicts > 0)
+          ] else ...[
+            heading('Sync'),
             ListTile(
-              leading: Icon(Icons.merge_type, color: theme.colorScheme.error),
-              title: const Text('Conflicts'),
+              leading: const Icon(Icons.folder_outlined),
+              title: const Text('Data repo'),
+              subtitle: Text('${config.repo}'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => env.openUrl(config.repo.web),
+            ),
+            ListTile(
+              leading: const Icon(Icons.devices_outlined),
+              title: const Text('This device'),
+              subtitle: Text(config.device),
+            ),
+            ListTile(
+              leading: Icon(
+                status.error == null
+                    ? Icons.cloud_done_outlined
+                    : Icons.sync_problem,
+              ),
+              title: const Text('Last sync'),
+              subtitle: Text(syncLine),
+              trailing: TextButton(
+                onPressed: status.syncing
+                    ? null
+                    : () => ref.read(syncProvider.notifier).sync(),
+                child: const Text('Sync now'),
+              ),
+            ),
+            if (conflicts > 0)
+              ListTile(
+                leading: Icon(Icons.merge_type, color: theme.colorScheme.error),
+                title: const Text('Conflicts'),
+                subtitle: Text(
+                  'Sync kept one side of $conflicts '
+                  '${conflicts == 1 ? 'conflict' : 'conflicts'}.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.go('/conflicts'),
+              ),
+            SwitchListTile(
+              secondary: const Icon(Icons.autorenew),
+              title: const Text('Sync on its own'),
               subtitle: Text(
-                'Sync kept one side of $conflicts '
-                '${conflicts == 1 ? 'conflict' : 'conflicts'}.',
+                env.backgroundScheduler?.where ?? 'While Geas is open.',
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.go('/conflicts'),
+              value: config.backgroundSync,
+              onChanged: (on) => ref
+                  .read(configProvider.notifier)
+                  .save(config.copyWith(backgroundSync: on)),
             ),
-          SwitchListTile(
-            secondary: const Icon(Icons.autorenew),
-            title: const Text('Sync on its own'),
-            subtitle: Text(
-              env.backgroundScheduler?.where ?? 'While Geas is open.',
-            ),
-            value: config.backgroundSync,
-            onChanged: (on) => ref
-                .read(configProvider.notifier)
-                .save(config.copyWith(backgroundSync: on)),
-          ),
-          if (config.backgroundSync)
-            ListTile(
-              leading: const Icon(Icons.timer_outlined),
-              title: const Text('How often'),
-              trailing: DropdownButton<int>(
-                value: config.syncMinutes,
-                underline: const SizedBox.shrink(),
-                items: [
-                  for (final minutes in {
-                    ...syncMinuteChoices,
-                    config.syncMinutes,
-                  }.toList()..sort())
-                    DropdownMenuItem(
-                      value: minutes,
-                      child: Text(_everyLabel(minutes)),
-                    ),
-                ],
-                onChanged: (minutes) => ref
-                    .read(configProvider.notifier)
-                    .save(config.copyWith(syncMinutes: minutes)),
+            if (config.backgroundSync)
+              ListTile(
+                leading: const Icon(Icons.timer_outlined),
+                title: const Text('How often'),
+                trailing: DropdownButton<int>(
+                  value: config.syncMinutes,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final minutes in {
+                      ...syncMinuteChoices,
+                      config.syncMinutes,
+                    }.toList()..sort())
+                      DropdownMenuItem(
+                        value: minutes,
+                        child: Text(_everyLabel(minutes)),
+                      ),
+                  ],
+                  onChanged: (minutes) => ref
+                      .read(configProvider.notifier)
+                      .save(config.copyWith(syncMinutes: minutes)),
+                ),
               ),
-            ),
+          ],
           if (env.reminders != null) ...[
             heading('Reminders'),
             SwitchListTile(
@@ -194,45 +207,47 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
           ],
-          heading('Token'),
-          ListTile(
-            leading: const Icon(Icons.key_outlined),
-            title: const Text('GitHub token'),
-            subtitle: Text(
-              warning ??
-                  (expires == null
-                      ? 'Stored on this device.'
-                      : 'Expires '
-                            '${dayLabel(LocalDate.of(expires.toLocal()), now)}.'),
-              style: warning == null
-                  ? null
-                  : TextStyle(color: theme.colorScheme.error),
-            ),
-            trailing: FilledButton.tonal(
-              onPressed: () => context.push('/settings/token'),
-              child: const Text('Replace'),
-            ),
-          ),
-          if (status.fixInSettings)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'Sync can\'t use the token. Replace it with a new one.',
-                style: TextStyle(color: theme.colorScheme.error),
+          if (!local) ...[
+            heading('Token'),
+            ListTile(
+              leading: const Icon(Icons.key_outlined),
+              title: Text('${config.repo.host.kind.label} token'),
+              subtitle: Text(
+                warning ??
+                    (expires == null
+                        ? 'Stored on this device.'
+                        : 'Expires '
+                              '${dayLabel(LocalDate.of(expires.toLocal()), now)}.'),
+                style: warning == null
+                    ? null
+                    : TextStyle(color: theme.colorScheme.error),
+              ),
+              trailing: FilledButton.tonal(
+                onPressed: () => context.push('/settings/token'),
+                child: const Text('Replace'),
               ),
             ),
-          heading('This device'),
-          ListTile(
-            leading: Icon(Icons.link_off, color: theme.colorScheme.error),
-            title: Text(
-              'Disconnect',
-              style: TextStyle(color: theme.colorScheme.error),
+            if (status.fixInSettings)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Sync can\'t use the token. Replace it with a new one.',
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            heading('This device'),
+            ListTile(
+              leading: Icon(Icons.link_off, color: theme.colorScheme.error),
+              title: Text(
+                'Disconnect',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+              subtitle: const Text(
+                'Stop syncing and forget the token. Tasks stay in the repo.',
+              ),
+              onTap: () => _disconnect(context, ref, config.repo),
             ),
-            subtitle: const Text(
-              'Stop syncing and forget the token. Tasks stay in the repo.',
-            ),
-            onTap: () => _disconnect(context, ref, config.repo),
-          ),
+          ],
           heading('About'),
           ListTile(
             leading: ClipRRect(

@@ -5,6 +5,12 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **This device only:** Geas no longer needs a GitHub repo. Setup offers
+  **Use this device only** (in the CLI, `geas init --local`, or answer
+  `local` at `geas setup`): no account, no token, and nothing syncs.
+  **Connect** in Settings, or `geas setup`, adds a repo later, and what
+  was on the device goes into it.
+
 ## 0.8.0 — 2026-12-30
 
 Health split into Meds, Food and Exercise tabs, and OnTrac tracking

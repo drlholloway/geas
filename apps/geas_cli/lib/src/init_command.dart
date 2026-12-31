@@ -6,8 +6,13 @@ import 'connect_repo.dart';
 
 class InitCommand extends GeasCommand {
   InitCommand(super.context) {
-    argParser.addOption('device',
-        help: 'Name this device in sync commits (default: the hostname).');
+    argParser
+      ..addOption('device',
+          help: 'Name this device in sync commits (default: the hostname).')
+      ..addFlag('local',
+          negatable: false,
+          help: 'Keep tasks on this device only: no repo, no token and no '
+              'sync.');
   }
 
   @override
@@ -20,15 +25,26 @@ class InitCommand extends GeasCommand {
       'through everything.';
 
   @override
-  String get invocation => 'geas init [<owner/repo>] [--device <name>]';
+  String get invocation =>
+      'geas init [<owner/repo> | --local] [--device <name>]';
 
   @override
   Future<int> run() async {
     if (rest.length > 1) usageException('Give the data repo as owner/repo.');
     final saved = await CliConfig.load(context.configDir);
+    if (argResults!['local'] as bool) {
+      if (rest.isNotEmpty) usageException('--local takes no repo.');
+      await useLocal(context,
+          device: argResults!['device'] as String? ??
+              saved?.device ??
+              context.hostname);
+      return 0;
+    }
     final RepoRef repo;
     if (rest.isEmpty) {
-      if (saved == null) usageException('Give the data repo as owner/repo.');
+      if (saved == null || saved.repo.isLocal) {
+        usageException('Give the data repo as owner/repo.');
+      }
       repo = saved.repo;
     } else {
       try {
@@ -56,7 +72,10 @@ class InitCommand extends GeasCommand {
       repo: repo,
       token: token,
       device: argResults!['device'] as String? ??
-          (saved?.repo == repo ? saved!.device : context.hostname),
+          // A device that kept its tasks to itself keeps its name.
+          (saved != null && (saved.repo == repo || saved.repo.isLocal)
+              ? saved.device
+              : context.hostname),
       store: entered,
     );
     return 0;

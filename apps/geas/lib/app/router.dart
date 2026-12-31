@@ -68,5 +68,9 @@ GoRouter createRouter() => GoRouter(
       path: '/settings/token',
       builder: (c, s) => const SetupScreen(replaceToken: true),
     ),
+    GoRoute(
+      path: '/settings/connect',
+      builder: (c, s) => const SetupScreen(fromLocal: true),
+    ),
   ],
 );

@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 const _repo = RepoRef('drl', 'geas-data');
 
 class _RejectingClient extends FakeRemote {
-  _RejectingClient(this.statusCode, {RepoRef repo = _repo}) : super(repo: repo);
+  _RejectingClient(this.statusCode, {super.repo = _repo});
 
   final int statusCode;
 

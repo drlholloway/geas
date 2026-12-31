@@ -4,6 +4,7 @@ library;
 import 'package:args/command_runner.dart';
 import 'package:geas_core/geas_core.dart';
 
+import 'src/config.dart';
 import 'src/context.dart';
 import 'src/find_commands.dart';
 import 'src/folder_commands.dart';
@@ -25,12 +26,14 @@ export 'src/token_stores.dart';
 /// Runs `geas` with [args] and returns the exit code: 0, 1 for a failure,
 /// 64 for bad usage.
 Future<int> runGeas(List<String> args, GeasContext context) async {
-  final runner =
-      CommandRunner<int>('geas', 'A task manager synced through GitHub.')
-        ..argParser.addFlag('offline',
-            negatable: false,
-            help: 'Don\'t sync; work on the local copy. Changes go out with '
-                'the next sync.');
+  final runner = CommandRunner<int>(
+      'geas',
+      'A task manager synced through a private GitHub or GitLab repo, or '
+          'kept on this device.')
+    ..argParser.addFlag('offline',
+        negatable: false,
+        help: 'Don\'t sync; work on the local copy. Changes go out with '
+            'the next sync.');
   for (final command in [
     SetupCommand(context),
     InitCommand(context),
@@ -74,12 +77,24 @@ Future<int> runGeas(List<String> args, GeasContext context) async {
   } on UnsupportedFormatException catch (e) {
     fail('$e');
   } on RemoteException catch (e) {
-    fail(describeError(e));
+    fail(describeError(e, await _savedRepo(context)));
   } on FormatException catch (e) {
     fail(e.message);
   } on Exception catch (e) {
     if (!isNetworkError(e)) rethrow;
-    fail(describeError(e));
+    fail(describeError(e, await _savedRepo(context)));
   }
   return 1;
+}
+
+/// The repo this device is set up for, to word an error by its host; a
+/// GitHub one if there's none yet or the config can't be read.
+Future<RepoRef> _savedRepo(GeasContext context) async {
+  try {
+    final saved = await CliConfig.load(context.configDir);
+    if (saved != null) return saved.repo;
+  } on FormatException {
+    // The config is what's wrong; the error at hand says so already.
+  }
+  return const RepoRef('', '');
 }

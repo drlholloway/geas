@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 const _repo = RepoRef('drl', 'geas-data');
 
 class _RejectingClient extends FakeRemote {
-  _RejectingClient(this.statusCode) : super(repo: _repo);
+  _RejectingClient(this.statusCode, {super.repo = _repo});
 
   final int statusCode;
 
@@ -33,6 +33,75 @@ void main() {
       'name': 'geas-data',
       'visibility': 'private',
       'description': dataRepoDescription,
+    });
+  });
+
+  group('GitLab', () {
+    final hosted = RepoRef.parse('team/sub/geas-data', host: Host.gitlab);
+    final own = RepoRef.parse('drl/geas-data',
+        host: Host.parse('gitlab', 'https://git.example.com/gitlab'));
+
+    test('the token form has the name and the api scope', () {
+      final url = newTokenUrl(hosted, 'mac', const LocalDate(2026, 11, 9));
+      expect(url.host, 'gitlab.com');
+      expect(url.path, '/-/user_settings/personal_access_tokens');
+      expect(url.queryParameters, {
+        'name': 'Geas mac 2026-11-09',
+        'description': contains('team/sub/geas-data'),
+        'scopes': 'api',
+      });
+      expect(
+        '${newTokenUrl(own, 'mac', const LocalDate(2026, 11, 9))}',
+        startsWith('https://git.example.com/gitlab/-/user_settings/'
+            'personal_access_tokens?'),
+      );
+    });
+
+    test('the project form can\'t be filled in, so the advice says what to',
+        () {
+      expect('${newRepoUrl(hosted)}',
+          'https://gitlab.com/projects/new#blank_project');
+      expect('${newRepoUrl(own)}',
+          'https://git.example.com/gitlab/projects/new#blank_project');
+      expect(newRepoAdvice(hosted),
+          contains('Name the project geas-data, put it under team/sub'));
+      expect(newRepoAdvice(_repo), contains('The form is filled in'));
+    });
+
+    test('the steps and the token list are the host\'s', () {
+      expect(tokenFormIntro(Host.gitlab), contains('api'));
+      expect(tokenFormIntro(Host.github), contains('Contents'));
+      expect(tokenFormSteps(hosted).last, contains('Create token'));
+      expect(tokenFormSteps(_repo).first, contains('pick drl/geas-data'));
+      expect('${tokensUrl(Host.gitlab)}',
+          'https://gitlab.com/-/user_settings/personal_access_tokens');
+      expect('${tokensUrl(Host.github)}',
+          'https://github.com/settings/personal-access-tokens');
+    });
+
+    Future<String> advice(int status) async {
+      try {
+        await checkTokenAccess(_RejectingClient(status, repo: hosted));
+      } on TokenProblem catch (e) {
+        return e.message;
+      }
+      return '';
+    }
+
+    test('advice for a token GitLab turns away', () async {
+      expect(await advice(401), startsWith('GitLab rejected the token'));
+      expect(await advice(403), contains('It needs the api scope'));
+      expect(await advice(404), contains('member of the project'));
+    });
+
+    test('advice for a token that can read but not push', () async {
+      final client = FakeRemote(repo: hosted)
+        ..access = const RepoAccess(canWrite: false);
+      await expectLater(
+        checkTokenAccess(client),
+        throwsA(isA<TokenProblem>()
+            .having((e) => e.message, 'message', contains('Developer role'))),
+      );
     });
   });
 

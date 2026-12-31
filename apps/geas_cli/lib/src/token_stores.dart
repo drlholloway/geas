@@ -129,12 +129,13 @@ class TokenStoreException implements Exception {
   String toString() => message;
 }
 
-/// GitHub tokens are letters, digits and underscores; anything else would
-/// need quoting for `security -i`, and isn't a token.
+/// GitHub tokens are letters, digits and underscores, and GitLab's add
+/// hyphens and dots; anything else would need quoting for `security -i`,
+/// and isn't a token.
 void _checkToken(String token) {
-  if (!RegExp(r'^[A-Za-z0-9_]+$').hasMatch(token)) {
+  if (!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(token)) {
     throw const TokenStoreException(
-        'That doesn\'t look like a GitHub token (letters, digits and _).');
+        'That doesn\'t look like a token (letters, digits, _, - and .).');
   }
 }
 

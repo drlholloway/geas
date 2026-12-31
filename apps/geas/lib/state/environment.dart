@@ -234,8 +234,7 @@ class AppEnvironment {
       tokens: SecureTokenStore(),
       openStore: (repo) =>
           DirectoryStore(p.joinAll([dir, 'data', ...repo.storePath])),
-      connect: (repo, token) =>
-          GitHubRemote(repo, token: token, httpClient: client),
+      connect: (repo, token) => openRemote(repo, token, httpClient: client),
       openUrl: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
       hostname: host.isEmpty || host == 'localhost'
           ? Platform.operatingSystem

@@ -695,10 +695,27 @@ still holds, with what was open there now settled:
 - [x] Core: `Host` (github, gitlab or local, with a self-hosted server's
       address) on `RepoRef`. A github.com repo's token key and store path
       are what they were; other hosts put their name in front
-- [ ] Core: `GitLabRemote`
-- [ ] Setup in the app and the CLI: choose GitHub, GitLab or this device
-      only; a self-hosted GitLab's address; GitLab's token form and expiry
-- [ ] Try sync against a real GitLab project
+- [x] Core: `GitLabRemote` on GitLab's REST API v4, tested against
+      mocked responses: the branch head, the tree at a commit (keyset
+      pages, following `Link`), blobs by SHA, and a push as one commit
+      whose updates and deletes carry `last_commit_id`. A 400 saying a
+      file changed, exists or is gone is a lost race, and sync merges
+      again. `openRemote` picks the client for a repo's host
+- [x] Access on GitLab: `can_push` on the branch, which a protected
+      branch can refuse a member; in an empty repo, the Developer role or
+      above. The token's expiry comes from `/personal_access_tokens/self`
+      and is unknown for tokens GitLab won't describe there
+- [x] Setup in the app and the CLI: choose GitHub, GitLab or this device
+      only, and a self-hosted GitLab's address. GitLab's token form opens
+      with the name and the `api` scope (writing through the API needs
+      it; `write_repository` isn't enough); its new-project form can't be
+      filled in, so setup says what to enter. `geas init --host gitlab
+      [--url <address>]` for scripts
+- [ ] Try sync against a real GitLab project, on gitlab.com and on a
+      self-hosted server. Not yet checked there: that an empty project
+      takes the first commit through the files API, that the tree call
+      takes a commit SHA as `ref`, and the exact words of GitLab's
+      refusals, which is how a lost race is told from another error
 - [ ] Wiki and README
 
 ## Later
@@ -707,34 +724,12 @@ still holds, with what was open there now settled:
   weight over time, and saved routines to start a workout from
 - Food log: looking foods up in a nutrition database or by barcode
 
-- GitLab, and self-hosted servers for both (asked for 2026-11-23). The
-  data repo can live on any of four: github.com, a GitHub Enterprise
-  Server, gitlab.com, or a self-hosted GitLab.
-  - Setup asks which host, and for a self-hosted one its address. The
-    config keeps the kind (`github` | `gitlab`) and the base URL beside
-    the repo; devices already set up read as github.com.
-  - GitHub Enterprise Server is the smaller half: `GitHubRemote`
-    already takes an `apiBase` (`https://<host>/api/v3` there), and
-    `newRepoUrl` and `newTokenUrl` need the host. Older servers have no
-    fine-grained tokens, so setup has to accept a classic one and say
-    which scope it needs.
-  - GitLab needs its own client behind the same interface, which wants a
-    more neutral name than `GitHubClient`. Reading maps across: the
-    branch head, the recursive tree (paged) and blobs by SHA, which are
-    the same git hashes. Writing doesn't: GitLab has no blob, tree and
-    commit calls, only one commit call that takes a list of file actions,
-    so the sync loop's push step has to go through the interface as "this
-    commit on top of that head", not as three calls.
-  - To settle first: how to refuse a push when another device got there
-    first. GitHub does it with a non-forced ref update; GitLab's commit
-    call has to be checked for an equivalent before the design is fixed,
-    since sync depends on it.
-  - Tokens: a GitLab project access token (or a personal one) with the
-    `api` scope, or `read_repository` and `write_repository` if those
-    turn out to be enough. The setup links and the expiry warning need
-    GitLab's forms and its way of reporting expiry.
-  - The CLI's `geas setup` and `geas init` take the same host choice, and
-    `gh` is only offered for GitHub hosts.
+- GitHub Enterprise Server. `Host` already carries an address and
+  `GitHubRemote` takes an `apiBase` (`https://<host>/api/v3` there);
+  `newRepoUrl` and `newTokenUrl` go through the host. Older servers have
+  no fine-grained tokens, so setup has to accept a classic one and say
+  which scope it needs. (GitLab, hosted and self-hosted, landed in
+  Phase 11.)
 
 - Reminders: a Dismiss button on the notification itself (today only a
   tap counts; swiping one away isn't reported to apps), and clearing

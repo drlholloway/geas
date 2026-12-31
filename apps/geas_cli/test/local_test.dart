@@ -58,7 +58,7 @@ void main() {
     geas.answers.add('local');
     expect(await geas(['setup']), 0, reason: '${geas.err}');
     expect(geas.prompts.first,
-        'Keep tasks on github, or local to this device [github]: ');
+        'Keep tasks on github, gitlab, or local to this device [github]: ');
     expect((await CliConfig.load(geas.configDir))!.repo, RepoRef.local);
     expect(geas.openedUrls, isEmpty);
   });
@@ -66,7 +66,7 @@ void main() {
   test('setup asks again for an answer it doesn\'t know', () async {
     geas.answers.addAll(['dropbox', 'local']);
     expect(await geas(['setup']), 0, reason: '${geas.err}');
-    expect('${geas.out}', contains('Answer github or local.'));
+    expect('${geas.out}', contains('Answer one of: github, gitlab, local.'));
   });
 
   test('connecting a repo later takes what was on the device with it',

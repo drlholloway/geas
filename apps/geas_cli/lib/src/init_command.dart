@@ -9,6 +9,13 @@ class InitCommand extends GeasCommand {
     argParser
       ..addOption('device',
           help: 'Name this device in sync commits (default: the hostname).')
+      ..addOption('host',
+          allowed: ['github', 'gitlab'],
+          help: 'Where the repo is (default: github, or as saved for this '
+              'repo).')
+      ..addOption('url',
+          help: 'A self-hosted GitLab\'s address, like '
+              'https://gitlab.example.com.')
       ..addFlag('local',
           negatable: false,
           help: 'Keep tasks on this device only: no repo, no token and no '
@@ -25,8 +32,8 @@ class InitCommand extends GeasCommand {
       'through everything.';
 
   @override
-  String get invocation =>
-      'geas init [<owner/repo> | --local] [--device <name>]';
+  String get invocation => 'geas init [<owner/repo> [--host gitlab '
+      '[--url <address>]] | --local] [--device <name>]';
 
   @override
   Future<int> run() async {
@@ -47,8 +54,20 @@ class InitCommand extends GeasCommand {
       }
       repo = saved.repo;
     } else {
+      final kind = argResults!['host'] as String?;
+      final url = argResults!['url'] as String?;
       try {
-        repo = RepoRef.parse(rest.single);
+        // The same path as before is the same repo unless told otherwise.
+        final savedHere = saved != null &&
+            !saved.repo.isLocal &&
+            saved.repo.path == rest.single.trim();
+        final host = kind == null && url == null && savedHere
+            ? saved.repo.host
+            : Host.parse(kind ?? (url == null ? null : 'gitlab'), url);
+        if (host.address != null && host.kind != HostKind.gitlab) {
+          usageException('--url is for a self-hosted GitLab.');
+        }
+        repo = RepoRef.parse(rest.single, host: host);
       } on FormatException catch (e) {
         usageException(e.message);
       }
@@ -63,7 +82,7 @@ class InitCommand extends GeasCommand {
       entered = true;
     }
     if (token == null || token.isEmpty) {
-      usageException('No GitHub token. Set GEAS_TOKEN, or run `geas setup` '
+      usageException('No token. Set GEAS_TOKEN, or run `geas setup` '
           'in a terminal.');
     }
 

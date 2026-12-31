@@ -48,7 +48,7 @@ class Session {
         await sync();
       } on Exception catch (e) {
         if (!isNetworkError(e) && e is! SyncRetriesExhaustedException) rethrow;
-        _warn('${describeError(e)} Using the local copy.');
+        _warn('${describeError(e, config.repo)} Using the local copy.');
       }
     }
     await reload();
@@ -61,7 +61,7 @@ class Session {
     try {
       await sync();
     } on Exception catch (e) {
-      _warn('Saved here, but sync failed. ${describeError(e)} '
+      _warn('Saved here, but sync failed. ${describeError(e, config.repo)} '
           'It will go out with the next sync.');
     }
   }
@@ -91,7 +91,7 @@ class Session {
   Future<String> token() async {
     final token = context.envToken ?? await context.tokens.read(config.repo);
     if (token == null || token.isEmpty) {
-      throw CliException('No GitHub token for ${config.repo}. Set GEAS_TOKEN, '
+      throw CliException('No token for ${config.repo}. Set GEAS_TOKEN, '
           'run `geas init` again to store one, or use --offline.');
     }
     return token;
@@ -138,17 +138,23 @@ class Session {
   void _warn(String message) => context.err.writeln('geas: $message');
 }
 
-/// [e] as a sentence for the user.
-String describeError(Object e) => switch (e) {
-      _ when isNetworkError(e) => 'Couldn\'t reach GitHub.',
-      RemoteException(:final statusCode, :final message) =>
-        'GitHub said: $message.${_hint(statusCode)}',
-      _ => '$e',
-    };
+/// [e], from talking to [repo]'s host, as a sentence for the user.
+String describeError(Object e, RepoRef repo) {
+  final host = repo.host.kind;
+  return switch (e) {
+    _ when isNetworkError(e) => 'Couldn\'t reach ${host.label}.',
+    RemoteException(:final statusCode, :final message) =>
+      '${host.label} said: $message.${_hint(statusCode, host)}',
+    _ => '$e',
+  };
+}
 
-String _hint(int statusCode) => switch (statusCode) {
+String _hint(int statusCode, HostKind host) => switch (statusCode) {
       401 => ' The token was rejected; check GEAS_TOKEN or run `geas init` '
           'with a new one.',
+      403 when host == HostKind.gitlab =>
+        ' The token needs the api scope, and a role that can push to the '
+            'branch.',
       403 => ' The token needs Contents read and write access to the repo.',
       _ => '',
     };

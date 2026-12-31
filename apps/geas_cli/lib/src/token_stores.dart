@@ -37,7 +37,7 @@ class KeychainTokenStore implements TokenStore {
   @override
   Future<String?> read(RepoRef repo) async {
     final result = await _run('security',
-        ['find-generic-password', '-s', _service, '-a', '$repo', '-w']);
+        ['find-generic-password', '-s', _service, '-a', repo.tokenKey, '-w']);
     if (result.exitCode != 0) return null;
     final token = (result.stdout as String).trim();
     return token.isEmpty ? null : token;
@@ -49,7 +49,7 @@ class KeychainTokenStore implements TokenStore {
     // Through `security -i` on stdin, so the token never shows up in the
     // process list.
     final result = await _run('security', ['-i'],
-        stdin: 'add-generic-password -U -s $_service -a "$repo" '
+        stdin: 'add-generic-password -U -s $_service -a "${repo.tokenKey}" '
             '-l "Geas token for $repo" -w "$token"\n');
     _check(result, 'save the token to the Keychain');
   }
@@ -57,8 +57,8 @@ class KeychainTokenStore implements TokenStore {
   @override
   Future<void> delete(RepoRef repo) async {
     // 44: no such item.
-    final result = await _run(
-        'security', ['delete-generic-password', '-s', _service, '-a', '$repo']);
+    final result = await _run('security',
+        ['delete-generic-password', '-s', _service, '-a', repo.tokenKey]);
     if (result.exitCode != 44) _check(result, 'remove the token');
   }
 }
@@ -70,7 +70,7 @@ class SecretToolTokenStore implements TokenStore {
   final RunProcess _run;
 
   List<String> _attributes(RepoRef repo) =>
-      ['service', _service, 'repo', '$repo'];
+      ['service', _service, 'repo', repo.tokenKey];
 
   @override
   Future<String?> read(RepoRef repo) async {

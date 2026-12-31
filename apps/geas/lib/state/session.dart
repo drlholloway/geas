@@ -29,6 +29,13 @@ class ConfigNotifier extends AsyncNotifier<AppConfig?> {
     await env.tokens.write(repo, token);
     // A new token for the same repo keeps this device's settings.
     final before = state.value;
+    // What this device kept on its own goes with it into the repo.
+    if (before != null && before.repo.isLocal) {
+      await moveLocalData(
+        env.openStore(RepoRef.local).working,
+        env.openStore(repo).working,
+      );
+    }
     await save(
       AppConfig(
         repo: repo,
@@ -43,12 +50,18 @@ class ConfigNotifier extends AsyncNotifier<AppConfig?> {
     );
   }
 
+  /// Keeps this device's data on it alone, with no repo and no token.
+  Future<void> useLocal({required String device}) =>
+      save(AppConfig(repo: RepoRef.local, device: device));
+
   /// Forgets the repo and this device's token. The local copy stays, so
   /// connecting again only syncs what changed.
   Future<void> disconnect() async {
     final config = state.value;
     if (config == null) return;
-    await ref.read(environmentProvider).tokens.delete(config.repo);
+    if (!config.repo.isLocal) {
+      await ref.read(environmentProvider).tokens.delete(config.repo);
+    }
     await save(null);
   }
 }
@@ -57,7 +70,8 @@ final configProvider = AsyncNotifierProvider<ConfigNotifier, AppConfig?>(
   ConfigNotifier.new,
 );
 
-/// The data repo and the local copy of it, once set up.
+/// The data repo and the local copy of it, once set up. On a device that
+/// doesn't sync, the repo is [RepoRef.local] and the copy is all there is.
 class Session {
   const Session({
     required this.repo,

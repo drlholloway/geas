@@ -1,28 +1,161 @@
-/// A GitHub repository, as `owner/name`.
-class RepoRef {
-  const RepoRef(this.owner, this.name);
+/// What kind of place a data repo is kept.
+enum HostKind {
+  github('GitHub'),
+  gitlab('GitLab'),
 
-  /// Parses `owner/name`, throwing [FormatException] for anything else.
-  factory RepoRef.parse(String text) {
-    final parts = text.trim().split('/');
-    if (parts.length != 2 || parts.any((p) => p.isEmpty)) {
-      throw FormatException('Expected owner/name, got "$text".');
+  /// Nowhere but this device: nothing to sync with.
+  local('This device');
+
+  const HostKind(this.label);
+
+  final String label;
+
+  /// As written in a device's config; anything unknown throws.
+  static HostKind parse(String text) => values.firstWhere(
+        (k) => k.name == text.trim().toLowerCase(),
+        orElse: () => throw FormatException(
+          'Host must be one of ${values.map((k) => k.name).join(', ')}, '
+          'got "$text".',
+        ),
+      );
+}
+
+/// Where a data repo is kept: github.com, gitlab.com, a self-hosted server
+/// at [address], or only this device.
+class Host {
+  const Host(this.kind, [this.address]);
+
+  /// Parses a device's config: the kind, github if missing, and the
+  /// address of a self-hosted server, such as `https://gitlab.example.com`.
+  factory Host.parse(String? kind, [String? address]) {
+    final parsed = kind == null ? HostKind.github : HostKind.parse(kind);
+    final text = address?.trim() ?? '';
+    if (text.isEmpty) return Host(parsed);
+    final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+    if (uri == null || uri.host.isEmpty) {
+      throw FormatException('"$address" isn\'t a server address.');
     }
-    return RepoRef(parts[0], parts[1]);
+    // Only the origin and any path the server is under; never a query.
+    final path = uri.path.replaceAll(RegExp(r'/+$'), '');
+    final origin = Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: path,
+    );
+    return Host(parsed, origin == Host(parsed).web ? null : origin);
   }
 
-  final String owner;
-  final String name;
+  static const github = Host(HostKind.github);
+  static const gitlab = Host(HostKind.gitlab);
+  static const local = Host(HostKind.local);
+
+  final HostKind kind;
+
+  /// The address of a self-hosted server, or null for the public one.
+  final Uri? address;
+
+  bool get isLocal => kind == HostKind.local;
+
+  /// The site itself, where repos and tokens are made.
+  Uri get web =>
+      address ??
+      switch (kind) {
+        HostKind.github => Uri.https('github.com'),
+        HostKind.gitlab => Uri.https('gitlab.com'),
+        HostKind.local => Uri(),
+      };
+
+  /// The site's name without the scheme, like `gitlab.example.com`.
+  String get domain => web.hasPort ? '${web.host}:${web.port}' : web.host;
+
+  /// A page on the site, under any path a self-hosted server is at.
+  Uri page(String path, [Map<String, String>? query]) => web.replace(
+        path: '${web.path}$path',
+        queryParameters: query,
+      );
 
   @override
   bool operator ==(Object other) =>
-      other is RepoRef && other.owner == owner && other.name == name;
+      other is Host && other.kind == kind && other.address == address;
 
   @override
-  int get hashCode => Object.hash(owner, name);
+  int get hashCode => Object.hash(kind, address);
 
   @override
-  String toString() => '$owner/$name';
+  String toString() => isLocal ? 'this device' : domain;
+}
+
+/// A data repo: `owner/name` on a [host]. On GitLab the owner may be a
+/// group inside groups, like `team/personal`.
+class RepoRef {
+  const RepoRef(this.owner, this.name, {this.host = Host.github});
+
+  /// Parses `owner/name`, throwing [FormatException] for anything else.
+  /// GitLab allows more than one level of owner.
+  factory RepoRef.parse(String text, {Host host = Host.github}) {
+    final parts = text.trim().split('/');
+    final nested = host.kind == HostKind.gitlab;
+    if (parts.length < 2 ||
+        (!nested && parts.length != 2) ||
+        parts.any((p) => p.trim().isEmpty)) {
+      throw FormatException('Expected owner/name, got "$text".');
+    }
+    return RepoRef(
+      parts.sublist(0, parts.length - 1).join('/'),
+      parts.last,
+      host: host,
+    );
+  }
+
+  /// No repo: the data is kept on this device only.
+  static const local = RepoRef('', '', host: Host.local);
+
+  final String owner;
+  final String name;
+  final Host host;
+
+  /// Kept on this device only, with nothing to sync with.
+  bool get isLocal => host.isLocal;
+
+  /// `owner/name`, as the host knows it.
+  String get path => '$owner/$name';
+
+  /// The repo's page on its host.
+  Uri get web => host.page('/$path');
+
+  /// The directories a device keeps its copy under: the owner and name on
+  /// github.com, as before there were other hosts; elsewhere the host's
+  /// name comes first. No GitHub account can be named like either, since
+  /// those names have no dots or underscores.
+  List<String> get storePath => switch (host) {
+        Host.github => [owner, name],
+        Host(isLocal: true) => const ['_local'],
+        _ => [host.domain.replaceAll(':', '_'), ...owner.split('/'), name],
+      };
+
+  /// What names this repo's token in a device's secret store: the path
+  /// alone on github.com, as before there were other hosts.
+  String get tokenKey => host == Host.github ? path : '${host.domain}/$path';
+
+  @override
+  bool operator ==(Object other) =>
+      other is RepoRef &&
+      other.owner == owner &&
+      other.name == name &&
+      other.host == host;
+
+  @override
+  int get hashCode => Object.hash(owner, name, host);
+
+  /// As shown to the user: `owner/name` on github.com, with the host in
+  /// front elsewhere.
+  @override
+  String toString() => switch (host) {
+        Host.github => path,
+        Host(isLocal: true) => 'this device',
+        _ => '${host.domain}/$path',
+      };
 }
 
 /// A non-success response from the host's API.

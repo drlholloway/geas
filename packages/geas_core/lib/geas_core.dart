@@ -30,6 +30,7 @@ export 'src/repeat.dart';
 export 'src/repo_config.dart';
 export 'src/short_id.dart';
 export 'src/store/file_area.dart';
+export 'src/store/local_data.dart';
 export 'src/store/sync_store.dart';
 export 'src/store/token_store.dart';
 export 'src/store/workspace.dart';

@@ -38,7 +38,7 @@ void main() {
   test('with gh: creates the repo, opens the token form, connects', () async {
     withGh();
     geas.confirmAnswer = true;
-    geas.answers.addAll(['', '', '']); // device, owner and name defaults
+    geas.answers.addAll(['', '', '', '']); // device, owner and name defaults
     expect(await geas(['setup']), 0, reason: '${geas.err}');
 
     expect(ghCalls.last, [
@@ -67,7 +67,7 @@ void main() {
   });
 
   test('without gh: opens a filled-in repo form first', () async {
-    geas.answers.addAll(['mac', 'drl', 'geas-data', '']);
+    geas.answers.addAll(['', 'mac', 'drl', 'geas-data', '']);
     expect(await geas(['setup']), 0, reason: '${geas.err}');
     final repoUrl = Uri.parse(geas.openedUrls.first);
     expect(repoUrl.path, '/new');
@@ -84,7 +84,7 @@ void main() {
 
   test('an existing private repo is used as is', () async {
     withGh(repoView: 'PRIVATE\n');
-    geas.answers.addAll(['', '', '']);
+    geas.answers.addAll(['', '', '', '']);
     expect(await geas(['setup']), 0);
     expect('${geas.out}', contains('Found drl/geas-data, and it\'s private.'));
     expect(ghCalls.where((c) => c[1] == 'create'), isEmpty);
@@ -92,7 +92,7 @@ void main() {
 
   test('a public repo needs a yes', () async {
     withGh(repoView: 'PUBLIC\n');
-    geas.answers.addAll(['', '', '']);
+    geas.answers.addAll(['', '', '', '']);
     expect(await geas(['setup']), 1);
     expect('${geas.err}', contains('anyone who can see it'));
   });
@@ -104,7 +104,7 @@ void main() {
     geas.onConnect = (token) => geas.github.access = token.endsWith('right')
         ? RepoAccess(canWrite: true, tokenExpires: expires)
         : null;
-    geas.answers.addAll(['', 'drl', '', '']);
+    geas.answers.addAll(['', '', 'drl', '', '']);
     expect(await geas(['setup']), 0, reason: '${geas.err}');
     expect('${geas.err}', contains('Only select repositories'));
     expect(await geas.tokens.read(repo), 'github_pat_right');
@@ -112,14 +112,14 @@ void main() {
 
   test('explains a read-only token', () async {
     geas.github.access = const RepoAccess(canWrite: false);
-    geas.answers.addAll(['', 'drl', '', '']);
+    geas.answers.addAll(['', '', 'drl', '', '']);
     expect(await geas(['setup']), 1);
     expect('${geas.err}', contains('"Read and write"'));
   });
 
   test('warns about a classic token', () async {
     geas.typedToken = 'ghp_classic';
-    geas.answers.addAll(['', 'drl', '', '']);
+    geas.answers.addAll(['', '', 'drl', '', '']);
     expect(await geas(['setup']), 1);
     expect('${geas.err}', contains('classic token'));
     expect(geas.tokens.tokens, isEmpty);
@@ -127,7 +127,7 @@ void main() {
 
   test('keeps a working stored token unless asked for a new one', () async {
     await geas.tokens.write(repo, 'github_pat_old');
-    geas.answers.addAll(['', 'drl', '', '']);
+    geas.answers.addAll(['', '', 'drl', '', '']);
     expect(await geas(['setup']), 0);
     expect('${geas.out}', contains('already has a working token'));
     expect(

@@ -26,8 +26,18 @@ class SetupCommand extends GeasCommand {
   Future<int> run() async {
     if (rest.isNotEmpty) usageException('setup takes no arguments.');
     final saved = await CliConfig.load(context.configDir);
+    final savedRepo = saved == null || saved.repo.isLocal ? null : saved.repo;
     out.writeln('Geas keeps your tasks in a private GitHub repo, and each '
-        'device syncs\nwith its own token that can reach only that repo.\n');
+        'device syncs\nwith its own token that can reach only that repo. Or '
+        'it keeps them on\nthis device only, with no account and nothing '
+        'to sync.\n');
+    final where = _choose('Keep tasks on github, or local to this device',
+        const ['github', 'local'], 'github');
+    if (where == 'local') {
+      await useLocal(context, device: saved?.device ?? context.hostname);
+      return 0;
+    }
+    out.writeln();
 
     out.writeln('Step 1 of 3: this device');
     final device =
@@ -36,8 +46,8 @@ class SetupCommand extends GeasCommand {
     out.writeln('\nStep 2 of 3: the data repo');
     final ghLogin = await _ghLogin();
     final owner =
-        _ask('GitHub account that owns it', saved?.repo.owner ?? ghLogin);
-    final repoName = _ask('Repo name', saved?.repo.name ?? 'geas-data');
+        _ask('GitHub account that owns it', savedRepo?.owner ?? ghLogin);
+    final repoName = _ask('Repo name', savedRepo?.name ?? 'geas-data');
     final RepoRef repo;
     try {
       repo = RepoRef.parse('$owner/$repoName');
@@ -66,6 +76,15 @@ class SetupCommand extends GeasCommand {
       if (answer == null) throw const CliException(_needsTerminal);
       if (answer.trim().isNotEmpty) return answer.trim();
       if (fallback != null) return fallback;
+    }
+  }
+
+  /// Asks for one of [choices], offering [fallback] for an empty answer.
+  String _choose(String label, List<String> choices, String fallback) {
+    while (true) {
+      final answer = _ask(label, fallback).toLowerCase();
+      if (choices.contains(answer)) return answer;
+      out.writeln('Answer ${choices.join(' or ')}.');
     }
   }
 

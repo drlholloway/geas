@@ -180,6 +180,11 @@ class SyncCommand extends GeasCommand {
     if (rest.isNotEmpty) usageException('sync takes no arguments.');
     if (offline) usageException('sync can\'t run --offline.');
     final session = await openSession();
+    if (session.config.repo.isLocal) {
+      out.writeln('Tasks are kept on this device only, so there\'s nothing '
+          'to sync. `geas setup` connects a repo.');
+      return 0;
+    }
     final result = await session.sync();
     final pushed = [
       if (result.added > 0) '${result.added} added',

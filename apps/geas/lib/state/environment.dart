@@ -26,7 +26,8 @@ const minSyncMinutes = 15;
 /// The intervals Settings offers, in minutes.
 const syncMinuteChoices = [15, 30, 60, 120, 240];
 
-/// Which data repo this device syncs with, and as what.
+/// Which data repo this device syncs with, and as what; or that it keeps
+/// its data to itself.
 class AppConfig {
   const AppConfig({
     required this.repo,
@@ -40,7 +41,10 @@ class AppConfig {
   });
 
   factory AppConfig.fromJson(Map<String, Object?> json) => AppConfig(
-    repo: RepoRef.parse(json['repo']! as String),
+    repo: switch (Host.parse(json['host'] as String?, json['url'] as String?)) {
+      Host(isLocal: true) => RepoRef.local,
+      final host => RepoRef.parse(json['repo']! as String, host: host),
+    },
     device: json['device']! as String,
     tokenExpires: switch (json['token_expires']) {
       final String text => DateTime.parse(text),
@@ -62,6 +66,7 @@ class AppConfig {
     },
   );
 
+  /// The data repo, or [RepoRef.local] for a device that doesn't sync.
   final RepoRef repo;
 
   /// Names this device in sync commits.
@@ -111,7 +116,9 @@ class AppConfig {
   );
 
   Map<String, Object?> toJson() => {
-    'repo': '$repo',
+    if (!repo.isLocal) 'repo': repo.path,
+    if (repo.host != Host.github) 'host': repo.host.kind.name,
+    if (repo.host.address case final address?) 'url': '$address',
     'device': device,
     if (tokenExpires != null)
       'token_expires': tokenExpires!.toUtc().toIso8601String(),
@@ -187,7 +194,8 @@ class SecureTokenStore implements TokenStore {
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
   );
 
-  static String _key(RepoRef repo) => 'github-token:$repo';
+  // The name dates from when GitHub was the only host.
+  static String _key(RepoRef repo) => 'github-token:${repo.tokenKey}';
 
   @override
   Future<String?> read(RepoRef repo) => _storage.read(key: _key(repo));
@@ -225,7 +233,7 @@ class AppEnvironment {
       config: FileConfigStore(dir),
       tokens: SecureTokenStore(),
       openStore: (repo) =>
-          DirectoryStore(p.join(dir, 'data', repo.owner, repo.name)),
+          DirectoryStore(p.joinAll([dir, 'data', ...repo.storePath])),
       connect: (repo, token) =>
           GitHubRemote(repo, token: token, httpClient: client),
       openUrl: (url) => launchUrl(url, mode: LaunchMode.externalApplication),

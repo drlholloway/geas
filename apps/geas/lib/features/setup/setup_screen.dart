@@ -12,11 +12,19 @@ import '../../state/sync.dart';
 /// The same three steps as `geas setup`: name this device, make or pick the
 /// private data repo, and make a token that can reach only that repo.
 ///
-/// With [replaceToken], only the token step, for the repo already set up.
+/// The first run also offers to skip all that and keep everything on this
+/// device. With [replaceToken], only the token step, for the repo already
+/// set up. With [fromLocal], for a device that has kept its data to
+/// itself and is now connecting a repo.
 class SetupScreen extends ConsumerStatefulWidget {
-  const SetupScreen({super.key, this.replaceToken = false});
+  const SetupScreen({
+    super.key,
+    this.replaceToken = false,
+    this.fromLocal = false,
+  });
 
   final bool replaceToken;
+  final bool fromLocal;
 
   @override
   ConsumerState<SetupScreen> createState() => _SetupScreenState();
@@ -40,8 +48,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     _device = TextEditingController(
       text: config?.device ?? ref.read(environmentProvider).hostname,
     );
-    _owner = TextEditingController(text: config?.repo.owner ?? '');
-    _name = TextEditingController(text: config?.repo.name ?? 'geas-data');
+    final repo = config == null || config.repo.isLocal ? null : config.repo;
+    _owner = TextEditingController(text: repo?.owner ?? '');
+    _name = TextEditingController(text: repo?.name ?? 'geas-data');
     for (final c in [_device, _owner, _name, _token]) {
       c.addListener(() => setState(() {}));
     }
@@ -95,6 +104,12 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
           ),
         );
         Navigator.of(context).pop();
+      } else if (widget.fromLocal) {
+        unawaited(ref.read(syncProvider.notifier).sync());
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Connected. Syncing with $repo.')),
+        );
+        Navigator.of(context).pop();
       }
     } on TokenProblem catch (e) {
       _fail(e.message);
@@ -105,6 +120,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             : describeSyncError(e, repo),
       );
     }
+  }
+
+  /// Skips the repo and the token: this device keeps its own data.
+  Future<void> _useLocal() async {
+    setState(() => _busy = true);
+    final device = _deviceName.isEmpty
+        ? ref.read(environmentProvider).hostname
+        : _deviceName;
+    await ref.read(configProvider.notifier).useLocal(device: device);
   }
 
   void _fail(String message) {
@@ -246,7 +270,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ];
 
     return Scaffold(
-      appBar: replace ? AppBar(title: const Text('Replace the token')) : null,
+      appBar: replace
+          ? AppBar(title: const Text('Replace the token'))
+          : widget.fromLocal
+          ? AppBar(title: const Text('Connect a repo'))
+          : null,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -256,7 +284,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!replace) ...[
+                  if (widget.fromLocal)
+                    const Text(
+                      'A private GitHub repo will hold your tasks, and each '
+                      'device syncs with its own token that can reach only '
+                      'that repo. What\'s on this device goes into it.',
+                    )
+                  else if (!replace) ...[
                     Text(
                       'Set up Geas',
                       style: theme.textTheme.headlineMedium!.copyWith(
@@ -296,6 +330,24 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                           : Text(replace ? 'Replace' : 'Connect'),
                     ),
                   ),
+                  if (!replace && !widget.fromLocal) ...[
+                    const Divider(height: 48),
+                    Text(
+                      'Or use this device only',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'No account and no token. Your tasks stay on this '
+                      'device and nothing syncs. You can connect a repo '
+                      'later in Settings, and what\'s here goes with it.',
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _busy ? null : _useLocal,
+                      child: const Text('Use this device only'),
+                    ),
+                  ],
                 ],
               ),
             ),

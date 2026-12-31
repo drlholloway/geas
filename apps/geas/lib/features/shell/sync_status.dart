@@ -54,7 +54,9 @@ class SyncStatusBar extends ConsumerWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final warning = tokenExpiryWarning(config, now);
 
+    final local = config?.repo.isLocal ?? false;
     final (IconData icon, String text, Color color) = switch (status) {
+      _ when local => (Icons.smartphone, 'On this device only', muted),
       SyncStatus(syncing: true) => (Icons.sync, 'Syncing…', muted),
       SyncStatus(offline: true) => (Icons.cloud_off, 'Offline', muted),
       SyncStatus(error: final _?) => (
@@ -112,15 +114,16 @@ class SyncStatusBar extends ConsumerWidget {
                   child: Text(text, style: small.copyWith(color: color)),
                 ),
               ),
-              IconButton(
-                tooltip: 'Sync now',
-                iconSize: 18,
-                visualDensity: VisualDensity.compact,
-                onPressed: status.syncing
-                    ? null
-                    : () => ref.read(syncProvider.notifier).sync(),
-                icon: const Icon(Icons.refresh),
-              ),
+              if (!local)
+                IconButton(
+                  tooltip: 'Sync now',
+                  iconSize: 18,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: status.syncing
+                      ? null
+                      : () => ref.read(syncProvider.notifier).sync(),
+                  icon: const Icon(Icons.refresh),
+                ),
               IconButton(
                 tooltip: 'Settings',
                 iconSize: 18,

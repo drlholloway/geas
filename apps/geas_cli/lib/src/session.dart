@@ -8,8 +8,9 @@ import 'output.dart';
 /// One command's view of the data repo: the config, the local copy, and
 /// syncing it.
 class Session {
-  Session._(this.context, this.config, {required this.offline})
-      : store = DirectoryStore(storeRoot(context.dataDir, config.repo));
+  Session._(this.context, this.config, {required bool offline})
+      : offline = offline || config.repo.isLocal,
+        store = DirectoryStore(storeRoot(context.dataDir, config.repo));
 
   /// The session for the repo `geas init` set up.
   static Future<Session> open(GeasContext context,
@@ -17,7 +18,8 @@ class Session {
     final config = await CliConfig.load(context.configDir);
     if (config == null) {
       throw const CliException(
-          'No data repo yet. Run `geas init <owner/repo>` first.');
+          'Geas isn\'t set up yet. Run `geas setup`, or `geas init --local` '
+          'to keep tasks on this device only.');
     }
     _warnIfTokenExpiring(context, config);
     return Session._(context, config, offline: offline);
@@ -25,13 +27,14 @@ class Session {
 
   /// Where the local copy of [repo] lives.
   static String storeRoot(String dataDir, RepoRef repo) =>
-      p.join(dataDir, repo.owner, repo.name);
+      p.joinAll([dataDir, ...repo.storePath]);
 
   final GeasContext context;
   final CliConfig config;
   final DirectoryStore store;
 
-  /// Skip syncing; work on the local copy only.
+  /// Skip syncing; work on the local copy only. Always so on a device
+  /// that keeps its tasks to itself.
   final bool offline;
 
   late Workspace workspace;

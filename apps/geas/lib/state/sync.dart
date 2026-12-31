@@ -92,6 +92,11 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _run() async {
     final session = ref.read(sessionProvider);
     if (session == null) return;
+    // Nothing to sync with: saving is all there is to do.
+    if (session.repo.isLocal) {
+      await ref.read(taskStoreProvider.notifier).flush();
+      return;
+    }
     final env = ref.read(environmentProvider);
     final clock = ref.read(clockProvider);
     final tasks = ref.read(taskStoreProvider.notifier);

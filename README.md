@@ -37,6 +37,8 @@ are plain Markdown files in a repo you own.
   thing, Geas keeps the newer change and shows you the other.
 - **No server and no account** beyond GitHub. Each device has its own token
   that can reach only your tasks repo.
+- **Or no account at all:** a device can keep its tasks to itself, with
+  nothing to sync, and connect a repo later.
 
 ## Install
 
@@ -51,7 +53,7 @@ Download the latest build from the
 | CLI | `geas-cli-linux-x64-<version>` or `geas-cli-macos-arm64-<version>` |
 
 The first run walks you through creating your private tasks repo and a
-GitHub token. The [wiki](https://github.com/drlholloway/geas/wiki) explains
+GitHub token, or lets you skip both and use that device only. The [wiki](https://github.com/drlholloway/geas/wiki) explains
 installing on each platform, setup, and every feature.
 
 ## CLI

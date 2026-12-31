@@ -11,6 +11,10 @@ import 'package:yaml/yaml.dart';
 /// device: mac
 /// token_expires: 2027-11-10T16:00:00Z
 /// ```
+///
+/// A repo that isn't on github.com also has `host` (`gitlab`) and, for a
+/// self-hosted server, `url`. A device that keeps its tasks to itself has
+/// `host: local` and no `repo`.
 class CliConfig {
   const CliConfig({
     required this.repo,
@@ -18,6 +22,7 @@ class CliConfig {
     this.tokenExpires,
   });
 
+  /// The data repo, or [RepoRef.local] for a device that doesn't sync.
   final RepoRef repo;
 
   /// Names this device in sync commits.
@@ -33,11 +38,18 @@ class CliConfig {
     final file = File(path(configDir));
     if (!await file.exists()) return null;
     final yaml = loadYaml(await file.readAsString());
-    if (yaml is! YamlMap || yaml['repo'] is! String) {
+    if (yaml is! YamlMap) throw FormatException('${file.path} is not a map.');
+    final host = Host.parse(
+      yaml['host'] is String ? yaml['host'] as String : null,
+      yaml['url'] is String ? yaml['url'] as String : null,
+    );
+    if (!host.isLocal && yaml['repo'] is! String) {
       throw FormatException('${file.path} has no "repo".');
     }
     return CliConfig(
-      repo: RepoRef.parse(yaml['repo'] as String),
+      repo: host.isLocal
+          ? RepoRef.local
+          : RepoRef.parse(yaml['repo'] as String, host: host),
       device: yaml['device'] is String ? yaml['device'] as String : 'cli',
       tokenExpires: yaml['token_expires'] is String
           ? DateTime.tryParse(yaml['token_expires'] as String)?.toUtc()
@@ -48,7 +60,9 @@ class CliConfig {
   Future<void> save(String configDir) async {
     await Directory(configDir).create(recursive: true);
     await File(path(configDir)).writeAsString(
-      'repo: $repo\n'
+      '${repo.isLocal ? '' : 'repo: ${repo.path}\n'}'
+      '${repo.host == Host.github ? '' : 'host: ${repo.host.kind.name}\n'}'
+      '${repo.host.address == null ? '' : 'url: ${repo.host.address}\n'}'
       'device: ${_quoteIfNeeded(device)}\n'
       '${tokenExpires == null ? '' : 'token_expires: '
           '${tokenExpires!.toUtc().toIso8601String().substring(0, 19)}Z\n'}',

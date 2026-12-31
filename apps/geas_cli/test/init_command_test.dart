@@ -97,7 +97,7 @@ void main() {
     await geas.init();
     geas.tokens.tokens.clear();
     expect(await geas(['ls']), 1);
-    expect(geas.err.toString(), contains('No GitHub token'));
+    expect(geas.err.toString(), contains('No token for drl/geas-data'));
     expect(await geas(['ls', '--offline']), 0);
   });
 }

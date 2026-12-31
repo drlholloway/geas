@@ -1,7 +1,7 @@
 # Geas
 
 A personal task manager in the spirit of TickTick, synced across devices
-through a private GitHub repository instead of a hosted service. Your tasks
+through a private GitHub or GitLab repository instead of a hosted service. Your tasks
 are plain Markdown files in a repo you own.
 
 **Runs on:** Android, macOS and Linux, plus a `geas` command-line tool.
@@ -32,11 +32,12 @@ are plain Markdown files in a repo you own.
 - **Order and package tracking:** vendor, order number and status on a task,
   packages with the carrier worked out from the tracking number and a link
   to its tracking page, and packages arriving today in Today.
-- **Sync through GitHub** with a per-task merge, so edits on two devices
+- **Sync through GitHub or GitLab** (gitlab.com or your own server) with
+  a per-task merge, so edits on two devices
   combine instead of overwriting each other. When both change the same
   thing, Geas keeps the newer change and shows you the other.
-- **No server and no account** beyond GitHub. Each device has its own token
-  that can reach only your tasks repo.
+- **No server and no account** beyond GitHub or GitLab. Each device has its
+  own token; on GitHub it can reach only your tasks repo.
 - **Or no account at all:** a device can keep its tasks to itself, with
   nothing to sync, and connect a repo later.
 
@@ -53,7 +54,7 @@ Download the latest build from the
 | CLI | `geas-cli-linux-x64-<version>` or `geas-cli-macos-arm64-<version>` |
 
 The first run walks you through creating your private tasks repo and a
-GitHub token, or lets you skip both and use that device only. The [wiki](https://github.com/drlholloway/geas/wiki) explains
+token for it, or lets you skip both and use that device only. The [wiki](https://github.com/drlholloway/geas/wiki) explains
 installing on each platform, setup, and every feature.
 
 ## CLI
@@ -81,7 +82,7 @@ geas edit S13H                    # the Markdown file in $EDITOR
 geas --help
 ```
 
-Every command syncs with GitHub first and pushes what it changed;
+Every command syncs with the repo first and pushes what it changed;
 `--offline` works on the local copy, and the next sync sends it.
 
 ## Building from source

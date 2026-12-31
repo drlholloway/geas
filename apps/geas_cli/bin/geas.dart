@@ -14,8 +14,7 @@ Future<void> main(List<String> args) async {
   exitCode = await runGeas(
     args,
     GeasContext(
-      connect: (repo, token) =>
-          GitHubRemote(repo, token: token, httpClient: httpClient),
+      connect: (repo, token) => openRemote(repo, token, httpClient: httpClient),
       tokens: platformTokenStore(),
       envToken: env['GEAS_TOKEN'],
       promptToken: _promptToken,
@@ -46,7 +45,7 @@ String? _promptToken() {
     return null;
   }
 
-  stdout.write('GitHub token: ');
+  stdout.write('Token: ');
   try {
     return stdin.readLineSync()?.trim();
   } finally {

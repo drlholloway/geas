@@ -16,6 +16,8 @@ export 'src/food.dart';
 export 'src/remote/git_hash.dart';
 export 'src/remote/remote_repo.dart';
 export 'src/remote/github_remote.dart';
+export 'src/remote/gitlab_remote.dart';
+export 'src/remote/open_remote.dart';
 export 'src/remote/setup_links.dart';
 export 'src/init.dart';
 export 'src/local_date.dart';

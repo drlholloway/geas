@@ -5,6 +5,12 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **GitLab:** the data repo can be a private project on gitlab.com or a
+  self-hosted GitLab. Setup asks which host, and for your own server its
+  address; in the CLI, answer `gitlab` at `geas setup`, or use
+  `geas init <group/project> --host gitlab [--url <address>]`. Each device
+  needs a personal or project access token with the `api` scope.
+
 - **This device only:** Geas no longer needs a GitHub repo. Setup offers
   **Use this device only** (in the CLI, `geas init --local`, or answer
   `local` at `geas setup`): no account, no token, and nothing syncs.

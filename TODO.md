@@ -465,6 +465,7 @@ Orders and packages:
       while closed, reminder time and dismissals
 - [x] Tag `v0.7.0`: food log with daily targets, exercise log,
       YunExpress tracking on yuntrack.com
+- [x] Tag `v0.8.0`: Health tabs, OnTrac tracking numbers
 
 ## Phase 7: Health tracking (2026-11-15)
 
@@ -656,8 +657,8 @@ strength exercise with its sets, reps and weight.
       tab a log was opened from; an empty tab offers to add its own kind;
       dragging a card reorders within its tab and leaves the other tabs'
       trackers where they were. No change to the files.
-- [ ] Wiki: the Health page and its screenshots for the tabs, with the
-      next release
+- [x] Wiki: the Health page and its screenshots for the tabs, and OnTrac
+      on the orders page (0.8.0)
 
 ## Later
 

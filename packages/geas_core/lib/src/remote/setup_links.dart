@@ -1,5 +1,5 @@
 import '../local_date.dart';
-import 'github_client.dart';
+import 'remote_repo.dart';
 
 // Links to GitHub forms, filled in for setting Geas up. GitHub has no API
 // for creating fine-grained tokens, so the CLI and app open these instead.
@@ -49,12 +49,12 @@ class TokenProblem implements Exception {
 /// Checks that the token behind [client] can push to its repo. Throws
 /// [TokenProblem] with advice when it can't; other errors, like a network
 /// failure, pass through.
-Future<RepoAccess> checkTokenAccess(GitHubClient client) async {
+Future<RepoAccess> checkTokenAccess(RemoteRepo client) async {
   final repo = client.repo;
   final RepoAccess access;
   try {
     access = await client.checkAccess();
-  } on GitHubException catch (e) {
+  } on RemoteException catch (e) {
     throw switch (e.statusCode) {
       401 => const TokenProblem(
           'GitHub rejected the token. Copy it again, or create a new one.'),

@@ -16,7 +16,7 @@ void main() {
   void pushOrder(String title, Order order, {bool done = false}) {
     var task = Task.create(title: title, now: now).copyWith(order: order);
     if (done) task = task.complete(now);
-    app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+    app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
   }
 
   Task remote(String title) => [

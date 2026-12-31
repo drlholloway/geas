@@ -7,8 +7,8 @@ import 'package:test/test.dart';
 
 const _repo = RepoRef('drl', 'geas-data');
 
-HttpGitHubClient _client(MockClientHandler handler) =>
-    HttpGitHubClient(_repo, token: 'tok', httpClient: MockClient(handler));
+GitHubRemote _client(MockClientHandler handler) =>
+    GitHubRemote(_repo, token: 'tok', httpClient: MockClient(handler));
 
 void main() {
   group('RepoRef.parse', () {
@@ -59,7 +59,7 @@ void main() {
 
       await expectLater(
         client.readFile('geas.yaml'),
-        throwsA(isA<GitHubException>()
+        throwsA(isA<RemoteException>()
             .having((e) => e.statusCode, 'status', 404)
             .having((e) => e.message, 'message', contains('drl/geas-data'))),
       );
@@ -71,7 +71,7 @@ void main() {
 
       await expectLater(
         client.readFile('geas.yaml'),
-        throwsA(isA<GitHubException>()
+        throwsA(isA<RemoteException>()
             .having((e) => e.statusCode, 'status', 401)
             .having((e) => e.message, 'message', 'Bad credentials')),
       );
@@ -98,14 +98,24 @@ void main() {
       expect(body.containsKey('sha'), isFalse);
     });
 
-    test('throws on rejection', () async {
+    test('says so when the file is already there', () async {
       final client = _client(
           (_) async => http.Response('{"message":"Invalid request."}', 422));
 
       await expectLater(
         client.createFile('geas.yaml', [], message: 'geas init'),
+        throwsA(isA<FileExistsException>()),
+      );
+    });
+
+    test('throws on any other rejection', () async {
+      final client =
+          _client((_) async => http.Response('{"message":"Forbidden"}', 403));
+
+      await expectLater(
+        client.createFile('geas.yaml', [], message: 'geas init'),
         throwsA(
-            isA<GitHubException>().having((e) => e.statusCode, 'status', 422)),
+            isA<RemoteException>().having((e) => e.statusCode, 'status', 403)),
       );
     });
   });
@@ -130,10 +140,10 @@ void main() {
     test('branchHead throws when the repo is missing', () async {
       final client =
           _client((_) async => http.Response('{"message":"Not Found"}', 404));
-      await expectLater(client.branchHead(), throwsA(isA<GitHubException>()));
+      await expectLater(client.branchHead(), throwsA(isA<RemoteException>()));
     });
 
-    test('commitTree and readTree', () async {
+    test('readTree lists the files at a commit', () async {
       final client = _client((request) async {
         if (request.url.path.endsWith('/git/commits/c1')) {
           return http.Response('{"tree":{"sha":"t1"}}', 200);
@@ -151,15 +161,16 @@ void main() {
             }),
             200);
       });
-      expect(await client.commitTree('c1'), 't1');
       expect(
-          await client.readTree('t1'), {'tasks/a.md': 'b1', 'geas.yaml': 'b2'});
+          await client.readTree('c1'), {'tasks/a.md': 'b1', 'geas.yaml': 'b2'});
     });
 
     test('readTree refuses a truncated listing', () async {
-      final client = _client(
-          (_) async => http.Response('{"truncated":true,"tree":[]}', 200));
-      await expectLater(client.readTree('t'), throwsA(isA<GitHubException>()));
+      final client = _client((request) async =>
+          request.url.path.contains('/git/commits/')
+              ? http.Response('{"tree":{"sha":"t"}}', 200)
+              : http.Response('{"truncated":true,"tree":[]}', 200));
+      await expectLater(client.readTree('c'), throwsA(isA<RemoteException>()));
     });
 
     test('readBlob fetches raw bytes', () async {
@@ -172,57 +183,87 @@ void main() {
       expect(seen.headers['Accept'], 'application/vnd.github.raw+json');
     });
 
-    test('createBlob, createTree and createCommit post JSON', () async {
-      final bodies = <String, Map<String, Object?>>{};
-      final client = _client((request) async {
-        expect(request.method, 'POST');
-        final kind = request.url.pathSegments.last;
-        bodies[kind] = jsonDecode(request.body) as Map<String, Object?>;
-        return http.Response('{"sha":"$kind-sha"}', 201);
-      });
+    /// Answers a push's calls, recording each request body by its kind,
+    /// and the branch update with [refStatus].
+    GitHubRemote pushing(
+      Map<String, List<Object?>> bodies, {
+      int refStatus = 200,
+    }) =>
+        _client((request) async {
+          final kind = request.url.pathSegments.last;
+          if (request.method == 'GET') {
+            expect(request.url.path, endsWith('/git/commits/head'));
+            return http.Response('{"tree":{"sha":"base"}}', 200);
+          }
+          (bodies[kind] ??= []).add(jsonDecode(request.body));
+          if (request.method == 'PATCH') {
+            expect(
+                request.url.path, '/repos/drl/geas-data/git/refs/heads/main');
+            return http.Response(
+                '{"message":"Update is not a fast forward"}', refStatus);
+          }
+          expect(request.method, 'POST');
+          final n = bodies[kind]!.length;
+          return http.Response('{"sha":"$kind-$n"}', 201);
+        });
 
-      expect(await client.createBlob(utf8.encode('hi')), 'blobs-sha');
-      expect(bodies['blobs'],
-          {'content': base64Encode(utf8.encode('hi')), 'encoding': 'base64'});
-
-      expect(await client.createTree('base', {'a.md': 'b1', 'gone.md': null}),
-          'trees-sha');
-      expect(bodies['trees'], {
-        'base_tree': 'base',
-        'tree': [
-          {'path': 'a.md', 'mode': '100644', 'type': 'blob', 'sha': 'b1'},
-          {'path': 'gone.md', 'mode': '100644', 'type': 'blob', 'sha': null},
-        ],
-      });
-
-      expect(
-          await client.createCommit(
-              message: 'sync(mac): 1 added', tree: 't', parents: ['p']),
-          'commits-sha');
-      expect(bodies['commits'], {
-        'message': 'sync(mac): 1 added',
-        'tree': 't',
-        'parents': ['p']
-      });
+    test('push uploads blobs, a tree and a commit, then moves the branch',
+        () async {
+      final bodies = <String, List<Object?>>{};
+      final commit = await pushing(bodies).push(
+        head: 'head',
+        message: 'sync(mac): 1 updated, 1 added, 1 removed',
+        added: {'a.md': utf8.encode('new')},
+        updated: {'b.md': utf8.encode('changed')},
+        removed: {'gone.md'},
+      );
+      expect(commit, 'commits-1');
+      expect(bodies['blobs'], [
+        {'content': base64Encode(utf8.encode('new')), 'encoding': 'base64'},
+        {'content': base64Encode(utf8.encode('changed')), 'encoding': 'base64'},
+      ]);
+      expect(bodies['trees'], [
+        {
+          'base_tree': 'base',
+          'tree': [
+            {
+              'path': 'a.md',
+              'mode': '100644',
+              'type': 'blob',
+              'sha': 'blobs-1'
+            },
+            {
+              'path': 'b.md',
+              'mode': '100644',
+              'type': 'blob',
+              'sha': 'blobs-2'
+            },
+            {'path': 'gone.md', 'mode': '100644', 'type': 'blob', 'sha': null},
+          ],
+        }
+      ]);
+      expect(bodies['commits'], [
+        {
+          'message': 'sync(mac): 1 updated, 1 added, 1 removed',
+          'tree': 'trees-1',
+          'parents': ['head'],
+        }
+      ]);
+      // Never forced, so GitHub refuses it if another device pushed first.
+      expect(bodies['main'], [
+        {'sha': 'commits-1', 'force': false}
+      ]);
     });
 
-    test('updateBranch patches without force', () async {
-      late http.Request seen;
-      final client = _client((request) async {
-        seen = request;
-        return http.Response('{}', 200);
-      });
-      await client.updateBranch('c2');
-      expect(seen.method, 'PATCH');
-      expect(seen.url.path, '/repos/drl/geas-data/git/refs/heads/main');
-      expect(jsonDecode(seen.body), {'sha': 'c2', 'force': false});
-    });
-
-    test('updateBranch reports a lost race', () async {
-      final client = _client((_) async =>
-          http.Response('{"message":"Update is not a fast forward"}', 422));
+    test('push reports a lost race', () async {
       await expectLater(
-          client.updateBranch('c2'), throwsA(isA<NotFastForwardException>()));
+        pushing({}, refStatus: 422).push(
+          head: 'head',
+          message: 'm',
+          added: {'a.md': utf8.encode('new')},
+        ),
+        throwsA(isA<NotFastForwardException>()),
+      );
     });
   });
 
@@ -254,7 +295,7 @@ void main() {
           _client((_) async => http.Response('{"message":"Not Found"}', 404));
       await expectLater(
           client.checkAccess(),
-          throwsA(isA<GitHubException>()
+          throwsA(isA<RemoteException>()
               .having((e) => e.statusCode, 'statusCode', 404)));
     });
   });

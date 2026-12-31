@@ -104,7 +104,7 @@ Future<BackgroundSync> backgroundSync(
     // Waits out a task being ticked off on the widget.
     await withSyncLock(
       Syncer(
-        github: env.connect(config.repo, token),
+        remote: env.connect(config.repo, token),
         store: store,
         device: config.device,
         clock: clock,

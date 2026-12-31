@@ -36,7 +36,7 @@ class TestApp {
   final String hostname;
   final String version;
 
-  late final github = FakeGitHubClient(repo: dataRepo);
+  late final github = FakeRemote(repo: dataRepo);
   final tokens = MemoryTokenStore();
   final config = MemoryConfigStore();
   final local = MemoryStore();
@@ -44,8 +44,8 @@ class TestApp {
 
   /// The client for a token other than [goodToken]; by default one that
   /// can't see the repo.
-  late GitHubClient Function(String token) otherToken = (_) =>
-      FakeGitHubClient(repo: dataRepo)..access = null;
+  late RemoteRepo Function(String token) otherToken = (_) =>
+      FakeRemote(repo: dataRepo)..access = null;
 
   /// Every client is unreachable, as offline.
   var offline = false;
@@ -84,7 +84,7 @@ class TestApp {
   Future<void> seed({DateTime? tokenExpires}) async {
     await initDataRepo(github);
     final sample = sampleStore(now);
-    github.push({
+    github.commit({
       for (final list in sample.lists)
         if (list.id != inboxId)
           'lists/${list.id}.yaml': utf8.encode(list.encode()),
@@ -187,7 +187,7 @@ class FakeBackgroundScheduler implements BackgroundScheduler {
 }
 
 /// A GitHub that never answers.
-class UnreachableGitHub implements GitHubClient {
+class UnreachableGitHub implements RemoteRepo {
   @override
   Object? noSuchMethod(Invocation invocation) =>
       Future<Never>.error(const SocketException('Network is unreachable'));

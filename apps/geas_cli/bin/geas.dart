@@ -15,7 +15,7 @@ Future<void> main(List<String> args) async {
     args,
     GeasContext(
       connect: (repo, token) =>
-          HttpGitHubClient(repo, token: token, httpClient: httpClient),
+          GitHubRemote(repo, token: token, httpClient: httpClient),
       tokens: platformTokenStore(),
       envToken: env['GEAS_TOKEN'],
       promptToken: _promptToken,

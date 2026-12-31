@@ -2,8 +2,8 @@ import 'package:geas_core/geas_core.dart';
 
 import 'token_stores.dart';
 
-/// Opens a [GitHubClient] on [repo] with [token].
-typedef Connect = GitHubClient Function(RepoRef repo, String token);
+/// Opens a [RemoteRepo] on [repo] with [token].
+typedef Connect = RemoteRepo Function(RepoRef repo, String token);
 
 /// Everything `geas` touches outside itself, injected so it can be tested.
 class GeasContext {

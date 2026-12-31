@@ -147,7 +147,7 @@ void main() {
   shotTest('food and exercise logs', (tester) async {
     await app.seed();
     final (food, gym) = _logs();
-    app.github.push({
+    app.github.commit({
       trackerPath(food.id): utf8.encode(food.encode()),
       trackerPath(gym.id): utf8.encode(gym.encode()),
     }, message: 'logs');
@@ -185,7 +185,7 @@ void main() {
   shotTest('food and exercise logs on a phone', (tester) async {
     await app.seed();
     final (food, gym) = _logs();
-    app.github.push({
+    app.github.commit({
       trackerPath(food.id): utf8.encode(food.encode()),
       trackerPath(gym.id): utf8.encode(gym.encode()),
     }, message: 'logs');
@@ -252,7 +252,7 @@ void main() {
 
   shotTest('folders', (tester) async {
     await app.seed();
-    app.github.push({
+    app.github.commit({
       folderPath('workbench'): utf8.encode(
         const Folder(id: 'workbench', name: 'Workbench', order: 1).encode(),
       ),
@@ -282,7 +282,7 @@ void main() {
       final tracker = Tracker.parse(
         utf8.decode(app.github.files[trackerPath(id)]!),
       );
-      app.github.push({
+      app.github.commit({
         trackerPath(id): utf8.encode(
           tracker.copyWith(folder: 'diabetes').encode(),
         ),
@@ -313,7 +313,7 @@ void main() {
     ProviderScope.containerOf(tester.element(find.byType(GeasApp)))
         .read(taskStoreProvider.notifier)
         .edit(task.id, (t) => t.copyWith(title: 'Reply to the luthier today'));
-    app.github.push({
+    app.github.commit({
       path: utf8.encode(
         task
             .copyWith(
@@ -374,7 +374,7 @@ String _pubspecVersion() {
 /// one delivered.
 void pushOrders(TestApp app) {
   void push(Task task) =>
-      app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+      app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
   Task order(String title, Order order, {String list = 'pedals'}) =>
       Task.create(
         title: title,

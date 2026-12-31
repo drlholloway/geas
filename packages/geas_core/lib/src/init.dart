@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'github/github_client.dart';
+import 'remote/remote_repo.dart';
 import 'repo_config.dart';
 
 enum InitOutcome {
@@ -28,10 +28,10 @@ class UnsupportedFormatException implements Exception {
 ///
 /// Safe to run on every device: a repo that is already initialized is left
 /// alone, and so is one initialized by another device mid-call. This is the
-/// only write that uses the Contents API, because the Git Data API that sync
-/// uses refuses to commit to an empty repository.
+/// only write that doesn't go through a sync's push, which needs a commit
+/// to build on and so can't start an empty repository.
 Future<InitOutcome> initDataRepo(
-  GitHubClient client, {
+  RemoteRepo client, {
   String message = 'geas init',
 }) async {
   if (await _checkExisting(client)) return InitOutcome.alreadyInitialized;
@@ -42,8 +42,7 @@ Future<InitOutcome> initDataRepo(
       message: message,
     );
     return InitOutcome.created;
-  } on GitHubException catch (e) {
-    if (e.statusCode != 409 && e.statusCode != 422) rethrow;
+  } on FileExistsException {
     // Another device may have written it between the read and the write.
     if (await _checkExisting(client)) return InitOutcome.alreadyInitialized;
     rethrow;
@@ -51,7 +50,7 @@ Future<InitOutcome> initDataRepo(
 }
 
 /// Whether `geas.yaml` exists, after checking that its format is supported.
-Future<bool> _checkExisting(GitHubClient client) async {
+Future<bool> _checkExisting(RemoteRepo client) async {
   final bytes = await client.readFile(repoConfigPath);
   if (bytes == null) return false;
   final config = RepoConfig.parse(utf8.decode(bytes));

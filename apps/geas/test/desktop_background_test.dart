@@ -28,7 +28,7 @@ void main() {
       expect(local.tasks, isNotEmpty);
 
       final task = Task.create(title: 'From the phone', now: now);
-      app.github.push({taskPath(task, now): utf8.encode(task.encode())});
+      app.github.commit({taskPath(task, now): utf8.encode(task.encode())});
       // Started every 15 minutes, with the interval at 30.
       expect(
         await run(now.add(const Duration(minutes: 15))),

@@ -111,7 +111,7 @@ class SyncController extends Notifier<SyncStatus> {
         final lock = _lock = await SyncLock.acquire();
         try {
           await Syncer(
-            github: env.connect(session.repo, token),
+            remote: env.connect(session.repo, token),
             store: session.store,
             device: session.device,
             clock: clock,
@@ -130,7 +130,7 @@ class SyncController extends Notifier<SyncStatus> {
         error: describeSyncError(e, session.repo),
         offline: isNetworkError(e),
         fixInSettings:
-            e is GitHubException &&
+            e is RemoteException &&
             const {401, 403, 404}.contains(e.statusCode),
       );
     }
@@ -147,12 +147,12 @@ String describeSyncError(Object e, RepoRef repo) => switch (e) {
   _ when isNetworkError(e) =>
     'Couldn\'t reach GitHub. Changes are saved here and go out with the '
         'next sync.',
-  GitHubException(statusCode: 401) =>
+  RemoteException(statusCode: 401) =>
     'GitHub rejected the token. It may have expired.',
-  GitHubException(statusCode: 403) =>
+  RemoteException(statusCode: 403) =>
     'The token can\'t write to $repo. It needs Contents read and write.',
-  GitHubException(statusCode: 404) => 'The token can\'t see $repo.',
-  GitHubException(:final message) => 'GitHub said: $message.',
+  RemoteException(statusCode: 404) => 'The token can\'t see $repo.',
+  RemoteException(:final message) => 'GitHub said: $message.',
   SyncRetriesExhaustedException() =>
     'Other devices kept syncing at the same moment. Try again.',
   _ => '$e',

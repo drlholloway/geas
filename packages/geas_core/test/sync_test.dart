@@ -11,11 +11,11 @@ class _Device {
   _Device(this.name, this.github);
 
   final String name;
-  final FakeGitHubClient github;
+  final FakeRemote github;
   final store = MemoryStore();
 
   late final _syncer = Syncer(
-    github: github,
+    remote: github,
     store: store,
     device: name,
     clock: () => _now,
@@ -47,24 +47,24 @@ Map<String, String> _texts(Map<String, List<int>> files) =>
 void _tick([Duration by = const Duration(minutes: 1)]) => _now = _now.add(by);
 
 void main() {
-  late FakeGitHubClient github;
+  late FakeRemote github;
   late _Device laptop, phone;
 
   setUp(() async {
     _now = DateTime.utc(2026, 11, 9, 12);
-    github = FakeGitHubClient();
+    github = FakeRemote();
     await initDataRepo(github);
     laptop = _Device('laptop', github);
     phone = _Device('phone', github);
   });
 
   test('an empty repo needs geas init first', () async {
-    final device = _Device('laptop', FakeGitHubClient());
+    final device = _Device('laptop', FakeRemote());
     await expectLater(device.sync(), throwsA(isA<NotInitializedException>()));
   });
 
   test('a repo without geas.yaml needs geas init first', () async {
-    final other = FakeGitHubClient()..push({'README.md': utf8.encode('hi\n')});
+    final other = FakeRemote()..commit({'README.md': utf8.encode('hi\n')});
     await expectLater(_Device('laptop', other).sync(),
         throwsA(isA<NotInitializedException>()));
   });
@@ -156,10 +156,10 @@ void main() {
     await laptop.add('From the laptop');
 
     var raced = false;
-    github.beforeUpdateBranch = () async {
+    github.beforePush = () async {
       if (raced) return;
       raced = true;
-      github.beforeUpdateBranch = null;
+      github.beforePush = null;
       await phone.sync(); // lands between the laptop's read and write
     };
     await laptop.sync();
@@ -180,13 +180,94 @@ void main() {
     final baseCommit = laptop.store.baseCommit;
 
     var n = 0;
-    github.beforeUpdateBranch =
-        () async => github.push({'other-${n++}.txt': utf8.encode('x')});
+    github.beforePush =
+        () async => github.commit({'other-${n++}.txt': utf8.encode('x')});
 
     await expectLater(
         laptop.sync(), throwsA(isA<SyncRetriesExhaustedException>()));
     expect(laptop.store.working.files, before);
     expect(laptop.store.baseCommit, baseCommit);
+  });
+
+  group('a host that only checks the files being changed', () {
+    setUp(() async {
+      github = FakeRemote(checksFiles: true);
+      await initDataRepo(github);
+      laptop = _Device('laptop', github);
+      phone = _Device('phone', github);
+    });
+
+    test(
+        'a push lands beside another device\'s, whose files come with the '
+        'next sync', () async {
+      await laptop.sync();
+      await phone.sync();
+      await phone.add('From the phone');
+      await laptop.add('From the laptop');
+
+      github.beforePush = () async {
+        github.beforePush = null;
+        await phone.sync(); // lands between the laptop's read and write
+      };
+      final first = await laptop.sync();
+      // No retry: the two commits touched different files.
+      expect(github.commits, [
+        'geas init',
+        'sync(phone): 1 added',
+        'sync(laptop): 1 added',
+      ]);
+      // The laptop doesn't have the phone's task yet, and knows it.
+      expect(first.commit, isNot(github.head));
+      expect((await laptop.workspace()).tasks.map((t) => t.title),
+          ['From the laptop']);
+
+      final second = await laptop.sync();
+      expect(second.pulled, 1);
+      expect(second.pushed, isFalse);
+      expect(second.commit, github.head);
+      expect((await laptop.workspace()).tasks.map((t) => t.title),
+          unorderedEquals(['From the phone', 'From the laptop']));
+      expect(github.commits, hasLength(3));
+    });
+
+    test(
+        'a push is refused when another device changed the same file, then '
+        'merged and sent again', () async {
+      final task = await laptop.add('Shared');
+      await laptop.sync();
+      await phone.sync();
+      _tick();
+      await phone.edit(task.id, (t) => t.copyWith(tags: ['phone']));
+      await laptop.edit(task.id, (t) => t.copyWith(title: 'Renamed'));
+
+      github.beforePush = () async {
+        github.beforePush = null;
+        await phone.sync();
+      };
+      await laptop.sync();
+
+      final merged = await laptop.task(task.id);
+      expect(merged.title, 'Renamed');
+      expect(merged.tags, ['phone']);
+      expect(github.commits.last, 'sync(laptop): 1 updated');
+      await phone.sync();
+      expect((await phone.task(task.id)).title, 'Renamed');
+    });
+
+    test('a file another device added first is not overwritten', () async {
+      await laptop.sync();
+      const path = 'notes/readme.txt';
+      await laptop.store.working.write(path, utf8.encode('mine\n'));
+      github.beforePush = () async {
+        github.beforePush = null;
+        github.commit({path: utf8.encode('theirs\n')});
+      };
+      await laptop.sync();
+      // Refused once, then merged against what was there.
+      expect(github.commits.sublist(0, 2), ['geas init', 'push']);
+      expect(_texts(github.files)[path], isNotNull);
+      expect(laptop.working[path], _texts(github.files)[path]);
+    });
   });
 
   test('downloads only the files that changed', () async {
@@ -211,8 +292,8 @@ void main() {
   test('an edit made while a sync runs is kept for the next sync', () async {
     await laptop.sync();
     await laptop.add('Before');
-    github.beforeUpdateBranch = () async {
-      github.beforeUpdateBranch = null;
+    github.beforePush = () async {
+      github.beforePush = null;
       await laptop.add('During');
     };
     await laptop.sync();
@@ -236,7 +317,7 @@ void main() {
         .decode(github.files[path]!)
         .replaceFirst('---\n', '---\n# added on github.com\n')
         .replaceFirst('completed: null\n', 'completed: null\nmood: keen\n');
-    github.push({path: utf8.encode(handEdited)}, message: 'Edit on GitHub');
+    github.commit({path: utf8.encode(handEdited)}, message: 'Edit on GitHub');
 
     _tick();
     await laptop.edit(
@@ -280,7 +361,7 @@ void main() {
 
   test('refuses a repo in a newer format', () async {
     await laptop.sync();
-    github.push({repoConfigPath: utf8.encode('format: 2\n')});
+    github.commit({repoConfigPath: utf8.encode('format: 2\n')});
     await expectLater(
         laptop.sync(), throwsA(isA<UnsupportedFormatException>()));
   });

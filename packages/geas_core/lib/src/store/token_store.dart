@@ -1,4 +1,4 @@
-import '../github/github_client.dart';
+import '../remote/remote_repo.dart';
 
 /// Where a device keeps the GitHub token for each data repo: the Keychain
 /// or `secret-tool` for the CLI, `flutter_secure_storage` for the app.

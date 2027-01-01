@@ -15,21 +15,24 @@ const listColors = [
 ];
 
 /// Asks for a new list's name and color, then adds it and shows it.
+///
+/// The sidebar calls this as its drawer closes, which takes the caller's
+/// widget and its [ref] away while the dialog is still up. So the store
+/// and the router are taken from the app before the dialog opens.
 Future<void> addList(BuildContext context, WidgetRef ref) async {
-  final store = ref.read(taskStoreProvider.notifier);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final router = GoRouter.of(context);
   final created = await showDialog<TaskList>(
     context: context,
     builder: (context) => _ListDialog(
-      lists: ref.read(taskStoreProvider).lists,
+      lists: container.read(taskStoreProvider).lists,
       onSave: (name, color) =>
-          newList(name, ref.read(taskStoreProvider).lists, color: color),
+          newList(name, container.read(taskStoreProvider).lists, color: color),
     ),
   );
   if (created == null) return;
-  store.saveList(created);
-  if (context.mounted) {
-    context.go(TaskView(ViewKind.list, created.id).location);
-  }
+  container.read(taskStoreProvider.notifier).saveList(created);
+  router.go(TaskView(ViewKind.list, created.id).location);
 }
 
 /// The menu on a list's or tag's screen: edit or delete the list, or

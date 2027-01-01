@@ -34,16 +34,24 @@ final collapsedFoldersProvider =
 
 /// Asks for a new folder's name and adds it. Returns it, or null if
 /// cancelled.
+///
+/// The sidebar calls this as its drawer closes, which takes the caller's
+/// widget and its [ref] away while the dialog is still up. So the store is
+/// read through the app's container, which outlives them.
 Future<Folder?> addFolder(BuildContext context, WidgetRef ref) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final created = await showDialog<Folder>(
     context: context,
     builder: (context) => _FolderNameDialog(
       title: 'New folder',
       action: 'Add',
-      onSave: (name) => newFolder(name, ref.read(taskStoreProvider).folders),
+      onSave: (name) =>
+          newFolder(name, container.read(taskStoreProvider).folders),
     ),
   );
-  if (created != null) ref.read(taskStoreProvider.notifier).saveFolder(created);
+  if (created != null) {
+    container.read(taskStoreProvider.notifier).saveFolder(created);
+  }
   return created;
 }
 

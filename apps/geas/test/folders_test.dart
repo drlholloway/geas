@@ -47,6 +47,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('on a phone, a folder and a list are added from the drawer', (
+    tester,
+  ) async {
+    await app.pump(tester, size: const Size(400, 800));
+    Future<void> openDrawer() async {
+      await tester.tap(find.byTooltip('Open navigation menu'));
+      await tester.pumpAndSettle();
+    }
+
+    await openDrawer();
+    await addFolder(tester, 'Builds');
+    expect(tester.takeException(), isNull);
+    await openDrawer();
+    expect(inSidebar('Builds'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add list'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Amps');
+    await tester.pump();
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // The new list is the one on screen.
+    expect(find.widgetWithText(AppBar, 'Amps'), findsOneWidget);
+    await openDrawer();
+    expect(inSidebar('Amps'), findsOneWidget);
+  });
+
   testWidgets('a folder groups lists in the sidebar and collapses', (
     tester,
   ) async {

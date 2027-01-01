@@ -5,6 +5,9 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **Fixed:** on a phone, adding a folder from the menu did nothing, and a
+  new list was added without opening it.
+
 - **GitLab:** the data repo can be a private project on gitlab.com or a
   self-hosted GitLab. Setup asks which host, and for your own server its
   address; in the CLI, answer `gitlab` at `geas setup`, or use

@@ -5,20 +5,29 @@ GitHub Release notes.
 
 ## Unreleased
 
+## 0.8.1 — 2027-01-01
+
+Tasks can stay on one device with no account, or sync through GitLab
+instead of GitHub; and adding a folder on a phone works.
+
+Nothing changes for devices already syncing with GitHub. GitLab sync is
+new and has only been tested against GitLab's documented API, not a live
+server: keep a copy of anything important until you've seen two devices
+sync.
+
 - **Fixed:** on a phone, adding a folder from the menu did nothing, and a
   new list was added without opening it.
-
 - **GitLab:** the data repo can be a private project on gitlab.com or a
   self-hosted GitLab. Setup asks which host, and for your own server its
   address; in the CLI, answer `gitlab` at `geas setup`, or use
   `geas init <group/project> --host gitlab [--url <address>]`. Each device
   needs a personal or project access token with the `api` scope.
-
 - **This device only:** Geas no longer needs a GitHub repo. Setup offers
   **Use this device only** (in the CLI, `geas init --local`, or answer
   `local` at `geas setup`): no account, no token, and nothing syncs.
   **Connect** in Settings, or `geas setup`, adds a repo later, and what
   was on the device goes into it.
+- Built with Flutter 3.50.4.
 
 ## 0.8.0 — 2026-12-30
 

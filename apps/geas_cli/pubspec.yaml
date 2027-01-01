@@ -1,6 +1,6 @@
 name: geas_cli
 description: The geas command-line client.
-version: 0.8.0
+version: 0.8.1
 publish_to: none
 resolution: workspace
 environment:

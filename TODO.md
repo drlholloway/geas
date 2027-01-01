@@ -466,6 +466,8 @@ Orders and packages:
 - [x] Tag `v0.7.0`: food log with daily targets, exercise log,
       YunExpress tracking on yuntrack.com
 - [x] Tag `v0.8.0`: Health tabs, OnTrac tracking numbers
+- [x] Tag `v0.8.1`: this device only, GitLab, and adding a folder on a
+      phone
 
 ## Phase 7: Health tracking (2026-11-15)
 

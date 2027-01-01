@@ -5,6 +5,10 @@ GitHub Release notes.
 
 ## Unreleased
 
+## 0.8.2 — 2027-01-01
+
+The app tells you when a newer Geas is out.
+
 - **New versions:** the app looks once a day for a newer Geas and says so
   at the foot of the sidebar and in Settings, with a link to the release.
   It asks GitHub's public API with no token and nothing about you or the

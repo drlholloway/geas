@@ -468,6 +468,7 @@ Orders and packages:
 - [x] Tag `v0.8.0`: Health tabs, OnTrac tracking numbers
 - [x] Tag `v0.8.1`: this device only, GitLab, and adding a folder on a
       phone
+- [x] Tag `v0.8.2`: the app looks for a newer release
 
 ## Phase 7: Health tracking (2026-11-15)
 
@@ -731,7 +732,7 @@ still holds, with what was open there now settled:
       on a device that doesn't sync; `update_check: false` in the app's
       config, from Settings, turns it off. It only links: installing is
       still by hand
-- [ ] Wiki: the update notice and its switch, with the next release
+- [x] Wiki: the update notice and its switch (0.8.2)
 
 ## Later
 

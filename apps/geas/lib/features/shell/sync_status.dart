@@ -13,6 +13,7 @@ import '../../state/environment.dart';
 import '../../state/session.dart';
 import '../../state/store.dart';
 import '../../state/sync.dart';
+import '../../state/updates.dart';
 import '../tasks/due_label.dart';
 
 /// Warn this long before the token expires.
@@ -74,6 +75,7 @@ class SyncStatusBar extends ConsumerWidget {
     final small = theme.textTheme.bodySmall!;
 
     final conflicts = ref.watch(conflictsProvider).value?.length ?? 0;
+    final update = ref.watch(updateProvider);
 
     void go(String location) {
       final scaffold = Scaffold.maybeOf(context);
@@ -104,6 +106,17 @@ class SyncStatusBar extends ConsumerWidget {
               '/conflicts',
             ),
           if (warning != null) alert(warning, '/settings'),
+          if (update != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12, bottom: 4),
+              child: InkWell(
+                onTap: () => ref.read(environmentProvider).openUrl(update.page),
+                child: Text(
+                  'Geas $update is out. Get it',
+                  style: small.copyWith(color: theme.colorScheme.primary),
+                ),
+              ),
+            ),
           Row(
             children: [
               Icon(icon, size: 16, color: color),
@@ -159,10 +172,19 @@ class _SyncDriverState extends ConsumerState<SyncDriver> {
   /// Syncs every so often while the app is open.
   Timer? _periodic;
 
+  /// Looks for a new version while the app stays open for days. The check
+  /// itself asks at most once a day.
+  late final Timer _updates;
+
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _sync);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _sync();
+        _checkForUpdate();
+      },
+    );
     ref.listenManual(
       configProvider.select(
         (c) => switch (c.value) {
@@ -181,10 +203,27 @@ class _SyncDriverState extends ConsumerState<SyncDriver> {
     IsolateNameServer.removePortNameMapping(syncPortName);
     IsolateNameServer.registerPortWithName(_asked.sendPort, syncPortName);
     WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    _updates = Timer.periodic(
+      const Duration(hours: 1),
+      (_) => _checkForUpdate(),
+    );
+    // Once there's a config to say whether to look, and again whenever
+    // the setting is turned on.
+    ref.listenManual(
+      configProvider.select((c) => c.value?.updateCheck ?? false),
+      (_, on) {
+        if (on) _checkForUpdate();
+      },
+      fireImmediately: true,
+    );
   }
 
   void _sync() {
     if (mounted) ref.read(syncProvider.notifier).sync();
+  }
+
+  void _checkForUpdate() {
+    if (mounted) unawaited(ref.read(updateProvider.notifier).check());
   }
 
   /// Applies the background sync setting: a timer while the app is open,
@@ -209,6 +248,7 @@ class _SyncDriverState extends ConsumerState<SyncDriver> {
   void dispose() {
     _lifecycle.dispose();
     _periodic?.cancel();
+    _updates.cancel();
     IsolateNameServer.removePortNameMapping(syncPortName);
     _asked.close();
     super.dispose();

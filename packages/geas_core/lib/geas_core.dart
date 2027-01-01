@@ -27,6 +27,7 @@ export 'src/order.dart';
 export 'src/priority.dart';
 export 'src/queries.dart';
 export 'src/quick_add.dart';
+export 'src/release_check.dart';
 export 'src/reminder.dart';
 export 'src/repeat.dart';
 export 'src/repo_config.dart';

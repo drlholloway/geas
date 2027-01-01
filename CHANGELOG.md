@@ -5,6 +5,11 @@ GitHub Release notes.
 
 ## Unreleased
 
+- **New versions:** the app looks once a day for a newer Geas and says so
+  at the foot of the sidebar and in Settings, with a link to the release.
+  It asks GitHub's public API with no token and nothing about you or the
+  device. **Settings → Check for new versions** turns it off.
+
 ## 0.8.1 — 2027-01-01
 
 Tasks can stay on one device with no account, or sync through GitLab

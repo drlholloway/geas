@@ -8,6 +8,7 @@ import '../../state/environment.dart';
 import '../../state/session.dart';
 import '../../state/store.dart';
 import '../../state/sync.dart';
+import '../../state/updates.dart';
 import '../shell/sidebar.dart';
 import '../shell/sync_status.dart';
 import '../tasks/due_label.dart';
@@ -33,6 +34,7 @@ class SettingsScreen extends ConsumerWidget {
     if (config == null) return const Scaffold();
 
     final env = ref.read(environmentProvider);
+    final update = ref.watch(updateProvider);
     final local = config.repo.isLocal;
     final expires = config.tokenExpires;
     final warning = tokenExpiryWarning(config, now);
@@ -260,10 +262,35 @@ class SettingsScreen extends ConsumerWidget {
             ),
             title: Text(env.version.isEmpty ? 'Geas' : 'Geas ${env.version}'),
             subtitle: const Text(
-              'Tasks as Markdown files in your own GitHub repo. A geas is a '
+              'Tasks as Markdown files, in your own repo or on this device. A '
+              'geas is a '
               'binding obligation, from Irish myth.',
             ),
           ),
+          if (update != null)
+            ListTile(
+              leading: Icon(
+                Icons.system_update_alt,
+                color: theme.colorScheme.primary,
+              ),
+              title: Text('Geas $update is out'),
+              subtitle: const Text('See what\'s new and download it.'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => env.openUrl(update.page),
+            ),
+          if (env.latestRelease != null)
+            SwitchListTile(
+              secondary: const Icon(Icons.update),
+              title: const Text('Check for new versions'),
+              subtitle: const Text(
+                'Once a day, asks GitHub for the latest release of Geas. '
+                'Nothing about you or this device is sent.',
+              ),
+              value: config.updateCheck,
+              onChanged: (on) => ref
+                  .read(configProvider.notifier)
+                  .save(config.copyWith(updateCheck: on)),
+            ),
           ListTile(
             leading: const Icon(Icons.help_outline),
             title: const Text('Help'),

@@ -38,6 +38,7 @@ class AppConfig {
     this.reminders = false,
     this.collapsedFolders = const [],
     this.reminderMinutes = reminderHour * 60,
+    this.updateCheck = true,
   });
 
   factory AppConfig.fromJson(Map<String, Object?> json) => AppConfig(
@@ -64,6 +65,7 @@ class AppConfig {
       final int minutes when minutes >= 0 && minutes < 24 * 60 => minutes,
       _ => reminderHour * 60,
     },
+    updateCheck: json['update_check'] as bool? ?? true,
   );
 
   /// The data repo, or [RepoRef.local] for a device that doesn't sync.
@@ -90,6 +92,10 @@ class AppConfig {
   /// in minutes past midnight.
   final int reminderMinutes;
 
+  /// Whether this device asks GitHub, once a day, if there's a newer
+  /// Geas than this one.
+  final bool updateCheck;
+
   /// The ids of the folders closed in this device's sidebar.
   final List<String> collapsedFolders;
 
@@ -102,6 +108,7 @@ class AppConfig {
     bool? reminders,
     List<String>? collapsedFolders,
     int? reminderMinutes,
+    bool? updateCheck,
   }) => AppConfig(
     repo: repo,
     device: device,
@@ -113,6 +120,7 @@ class AppConfig {
     reminders: reminders ?? this.reminders,
     collapsedFolders: collapsedFolders ?? this.collapsedFolders,
     reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+    updateCheck: updateCheck ?? this.updateCheck,
   );
 
   Map<String, Object?> toJson() => {
@@ -128,6 +136,7 @@ class AppConfig {
     if (collapsedFolders.isNotEmpty) 'collapsed_folders': collapsedFolders,
     if (reminderMinutes != reminderHour * 60)
       'reminder_minutes': reminderMinutes,
+    if (!updateCheck) 'update_check': false,
   };
 }
 
@@ -222,6 +231,7 @@ class AppEnvironment {
     this.reminders,
     this.supportDir,
     this.version = '',
+    this.latestRelease,
   });
 
   /// The real thing, with files under the app support directory.
@@ -260,6 +270,7 @@ class AppEnvironment {
             : null,
       ),
       version: (await PackageInfo.fromPlatform()).version,
+      latestRelease: () => fetchLatestRelease(client),
     );
   }
 
@@ -292,6 +303,10 @@ class AppEnvironment {
 
   /// This build's version, as in pubspec.yaml.
   final String version;
+
+  /// Asks for the latest published Geas; null where there's no asking, as
+  /// in tests.
+  final Future<Release?> Function()? latestRelease;
 }
 
 final environmentProvider = Provider<AppEnvironment>(

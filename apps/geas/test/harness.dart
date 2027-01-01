@@ -62,6 +62,9 @@ class TestApp {
   /// Where reminders go; none unless a test sets one.
   FakeReminders? reminders;
 
+  /// Answers the update check; none unless a test sets one.
+  Future<Release?> Function()? latestRelease;
+
   /// Android's background scheduler; none unless a test sets one.
   FakeBackgroundScheduler? backgroundScheduler;
 
@@ -86,6 +89,8 @@ class TestApp {
     backgroundScheduler: backgroundScheduler,
     reminders: reminders,
     version: version,
+    // Looked up at each check, so a test can change the answer.
+    latestRelease: latestRelease == null ? null : () => latestRelease!(),
   );
 
   /// The repo initialized with the sample tasks, and this device set up

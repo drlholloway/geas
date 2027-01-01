@@ -718,7 +718,20 @@ still holds, with what was open there now settled:
       takes the first commit through the files API, that the tree call
       takes a commit SHA as `ref`, and the exact words of GitLab's
       refusals, which is how a lost race is told from another error
-- [ ] Wiki and README
+- [x] Wiki and README (0.8.1)
+
+## Phase 12: after 0.8.1
+
+- [x] Fix: adding a folder or a list from the phone's drawer (0.8.1)
+- [x] The app looks for a newer release (2027-01-01): `fetchLatestRelease`
+      in core asks GitHub's public API for `releases/latest` with no
+      token; the app asks on launch, on resume and hourly while open, but
+      at most once a day, and says so at the foot of the sidebar and in
+      Settings with a link to the release page. On by default, including
+      on a device that doesn't sync; `update_check: false` in the app's
+      config, from Settings, turns it off. It only links: installing is
+      still by hand
+- [ ] Wiki: the update notice and its switch, with the next release
 
 ## Later
 
